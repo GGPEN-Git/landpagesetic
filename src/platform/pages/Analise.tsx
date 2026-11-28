@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight, ChevronsUp, ChevronsDown, X, Layers, Ruler, ArrowLeftRight, Crosshair, CalendarDays, Info, FileText } from "lucide-react";
 import Swipe from "@arcgis/core/widgets/Swipe";
 import type ImageryTileLayer from "@arcgis/core/layers/ImageryTileLayer";
+import GraphicsLayer from "@arcgis/core/layers/GraphicsLayer";
+import Graphic from "@arcgis/core/Graphic";
 import DistanceMeasurement2D from "@arcgis/core/widgets/DistanceMeasurement2D";
 import * as reactiveUtils from "@arcgis/core/core/reactiveUtils";
 import type FeatureLayer from "@arcgis/core/layers/FeatureLayer";
@@ -76,6 +78,7 @@ export default function Analise() {
     const roadLayers = useRef<FeatureLayer[]>([]);
     const imageLayers = useRef<__esri.Layer[]>([]);
     const swipeRef = useRef<Swipe | null>(null);
+    const footprints = useRef<GraphicsLayer | null>(null);
     const measureRef = useRef<DistanceMeasurement2D | null>(null);
 
     // Coordenadas do cursor
@@ -264,6 +267,12 @@ export default function Analise() {
     // Enquadra o mapa na área coberta pelas imagens GGPEN escolhidas (cobrem às vezes só ~1 km)
     useEffect(() => {
         if (!view) return;
+        if (!footprints.current) {
+            footprints.current = new GraphicsLayer({ title: "Limites das imagens GGPEN", listMode: "hide" });
+            view.map!.add(footprints.current);
+        }
+        const fp = footprints.current;
+        fp.removeAll();
         const imgs = [optionByKey(antes), optionByKey(depois)].filter((o): o is ImageOption => o?.kind === "img").map((o) => layerFor(o) as ImageryTileLayer);
         if (!imgs.length) return;
         let cancel = false;
@@ -271,6 +280,16 @@ export default function Analise() {
             .then(() => {
                 if (cancel) return;
                 const exts = imgs.map((l) => l.fullExtent).filter((e): e is __esri.Extent => !!e);
+                // limite de cada imagem: fora dele vê-se o mapa de fundo da Esri, não a imagem GGPEN
+                exts.forEach((e) =>
+                    fp.add(
+                        new Graphic({
+                            geometry: e,
+                            symbol: { type: "simple-fill", color: [0, 0, 0, 0], outline: { color: [240, 168, 115, 0.95], width: 2, style: "dash" } } as __esri.SimpleFillSymbolProperties,
+                        })
+                    )
+                );
+                view.map!.reorder(fp, view.map!.layers.length - 1);
                 if (!exts.length) return;
                 // área comum às duas imagens (onde a comparação faz sentido); senão a união
                 let ext = exts[0];
@@ -373,6 +392,48 @@ export default function Analise() {
 
     const swipeVisible = swipeOn && a && d;
 
+    // As etiquetas de data acompanham o divisor, mas ficam sempre dentro da área livre do mapa
+    // (sem tapar os botões de zoom à esquerda nem os de camadas/medição à direita).
+    const mapBox = useRef<HTMLDivElement>(null);
+    const labA = useRef<HTMLDivElement>(null);
+    const labD = useRef<HTMLDivElement>(null);
+    const [dims, setDims] = useState({ w: 0, a: 0, d: 0, h: 0 });
+    useLayoutEffect(() => {
+        const n = {
+            w: mapBox.current?.clientWidth ?? 0,
+            a: labA.current?.offsetWidth ?? 0,
+            d: labD.current?.offsetWidth ?? 0,
+            h: Math.max(labA.current?.offsetHeight ?? 0, labD.current?.offsetHeight ?? 0),
+        };
+        if (n.w !== dims.w || n.a !== dims.a || n.d !== dims.d || n.h !== dims.h) setDims(n);
+    });
+    useEffect(() => {
+        if (!mapBox.current) return;
+        const ro = new ResizeObserver(() => setDims((x) => ({ ...x, w: mapBox.current?.clientWidth ?? 0 })));
+        ro.observe(mapBox.current);
+        return () => ro.disconnect();
+    }, []);
+    const TOPO = 16;
+    const ESQ = 80; // coluna de botões de zoom (até ~290 px de altura)
+    const DIR = 80; // botões de camadas e medição (até ~160 px de altura)
+    const ABAIXO_DIR = 172; // abaixo dos botões da direita
+    const GAP = 14;
+    const xDiv = (pos / 100) * dims.w;
+    const empilhado = TOPO + dims.h + 8;
+    // Cada etiqueta fica do seu lado do divisor; se não couber, fica por baixo da outra (a seta indica o lado).
+    let posA: { left: number; top: number };
+    let posD: { left: number; top: number };
+    const cabeA = xDiv - GAP - dims.a >= ESQ;
+    const cabeD = xDiv + GAP + dims.d <= dims.w - DIR;
+    const cabeDAbaixo = xDiv + GAP + dims.d <= dims.w - 12;
+    // nunca por cima das colunas de botões (o divisor pode estar por baixo delas)
+    const limita = (x: number, w: number) => Math.max(ESQ, Math.min(x, dims.w - 12 - w));
+    if (cabeA) posA = { left: xDiv - GAP - dims.a, top: TOPO };
+    else posA = { left: limita(xDiv + GAP, dims.a), top: empilhado };
+    if (cabeD) posD = { left: limita(xDiv + GAP, dims.d), top: TOPO };
+    else if (cabeDAbaixo) posD = { left: limita(xDiv + GAP, dims.d), top: ABAIXO_DIR };
+    else posD = { left: limita(xDiv - GAP - dims.d, dims.d), top: empilhado };
+
     const estadoRow = rows.find((r) => r.label === "Estado da Obra");
     const estadoKey = (Object.keys(STATUS) as (keyof typeof STATUS)[]).find((k) => STATUS[k].label === estadoRow?.value);
 
@@ -432,7 +493,7 @@ export default function Analise() {
             </aside>
 
             {/* Mapa */}
-            <div className="relative flex-1 min-w-0">
+            <div ref={mapBox} className="relative flex-1 min-w-0">
                 <div ref={ref} className="absolute inset-0" />
 
                 <MapControls view={view} home={projExtent} className="top-5 left-7">
@@ -453,12 +514,12 @@ export default function Analise() {
                 {/* Etiquetas de data que acompanham o divisor do swipe */}
                 {swipeVisible && (
                     <>
-                        <div className="sig-swipe-label text-right" style={{ right: `calc(${100 - pos}% + 16px)` }}>
+                        <div ref={labA} className="sig-swipe-label text-right" style={{ ...posA, visibility: dims.w ? "visible" : "hidden" }}>
                             <span className="k">◀ Antes</span>
                             <span className="d">{da.date}</span>
                             <span className="block text-[11px] text-white/65">{da.sub}</span>
                         </div>
-                        <div className="sig-swipe-label" style={{ left: `calc(${pos}% + 16px)` }}>
+                        <div ref={labD} className="sig-swipe-label" style={{ ...posD, visibility: dims.w ? "visible" : "hidden" }}>
                             <span className="k">Depois ▶</span>
                             <span className="d">{dd.date}</span>
                             <span className="block text-[11px] text-white/65">{dd.sub}</span>
@@ -573,6 +634,12 @@ export default function Analise() {
                                     </div>
                                 );
                             })}
+                            {(a?.kind === "img" || d?.kind === "img") && (
+                                <div className="flex items-center gap-2.5 text-[13px] text-white/85 pt-1 mt-1 border-t border-white/10">
+                                    <span className="w-5 h-3.5 rounded-[4px] border-2 border-dashed border-[#f0a873]" />
+                                    Limite da imagem GGPEN
+                                </div>
+                            )}
                         </div>
                     </div>
                 )}
