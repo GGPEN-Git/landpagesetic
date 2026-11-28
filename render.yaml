@@ -1,0 +1,42 @@
+# Blueprint do Render: https://render.com/docs/blueprint-spec
+# No painel do Render: New > Blueprint > escolher este repositório.
+# Cria a base de dados PostgreSQL (com PostGIS) e o serviço web, que serve a API e o frontend.
+
+databases:
+  - name: sigpip-db
+    databaseName: sigpip
+    user: sigpip
+    region: frankfurt
+    # Plano pago mais baixo: 256 MB RAM, sem expiração, com cópias de segurança diárias.
+    plan: basic-256mb
+    diskSizeGB: 1
+    ipAllowList: [] # só acessível pela rede interna do Render
+
+services:
+  - type: web
+    name: sigpip
+    runtime: node
+    region: frankfurt
+    # Plano pago mais baixo: 512 MB RAM, sempre ligado (não adormece).
+    plan: starter
+    buildCommand: npm run render:build
+    startCommand: npm run render:start
+    healthCheckPath: /api/saude
+    autoDeploy: true
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: TRUST_PROXY
+        value: "1"
+      - key: SESSAO_HORAS
+        value: "8"
+      - key: ADMIN_USER
+        value: admin
+      - key: ADMIN_NOME
+        value: Suporte Aplicações
+      - key: DATABASE_URL
+        fromDatabase:
+          name: sigpip-db
+          property: connectionString

@@ -1,0 +1,22 @@
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    container_name: sigpip_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${PGDATABASE:-sigpip}
+      POSTGRES_USER: ${PGUSER:-sigpip}
+      POSTGRES_PASSWORD: ${PGPASSWORD:?defina PGPASSWORD em server/.env}
+    ports:
+      # 5432 já está ocupada nesta máquina por outro projecto
+      - "127.0.0.1:${PGPORT:-5433}:5432"
+    volumes:
+      - sigpip_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PGUSER:-sigpip} -d ${PGDATABASE:-sigpip}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  sigpip_pgdata:

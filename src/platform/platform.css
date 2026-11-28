@@ -1,0 +1,458 @@
+/* Estilos da plataforma Tech-Gest SIGPIP — linguagem visual moderna
+   Paleta institucional: índigo #3b3a95 (primária) e laranja #c4703d (acento). */
+
+:root {
+  --sig-indigo: #3b3a95;
+  --sig-indigo-2: #5654c9;
+  --sig-orange: #e08a4f;
+  --sig-ink: #0f0f1a;
+  --sig-panel: rgba(18, 18, 30, 0.72);
+  --sig-line: rgba(255, 255, 255, 0.08);
+}
+.sig-app {
+  font-family: "Inter", system-ui, sans-serif;
+  font-feature-settings: "cv11", "ss01";
+  -webkit-font-smoothing: antialiased;
+}
+.sig-app h1,
+.sig-app h2,
+.sig-app h3,
+.sig-app h4 {
+  font-family: "Inter", system-ui, sans-serif;
+  letter-spacing: -0.01em;
+}
+
+/* ------------------------------------------------------------------ */
+/* Cabeçalho e barra lateral                                           */
+/* ------------------------------------------------------------------ */
+.sig-header {
+  background: linear-gradient(90deg, #ffffff 0%, #ffffff 44%, #e9e8f7 54%, #5654c9 70%, #3b3a95 100%);
+  box-shadow: 0 1px 0 rgba(15, 15, 26, 0.06), 0 8px 24px -16px rgba(15, 15, 26, 0.35);
+}
+.sig-header::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(90deg, var(--sig-orange), var(--sig-indigo-2) 40%, transparent 80%);
+  opacity: 0.55;
+}
+
+.sig-sidebar {
+  background: linear-gradient(180deg, #3b3a95 0%, #302f80 55%, #26256a 100%);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.06);
+}
+.sig-nav::before {
+  content: "";
+  position: absolute;
+  left: -14px;
+  top: 50%;
+  width: 4px;
+  height: 0;
+  border-radius: 0 4px 4px 0;
+  background: var(--sig-orange);
+  transform: translateY(-50%);
+  transition: height 0.2s ease;
+}
+.sig-nav.active::before {
+  height: 26px;
+}
+.sig-tooltip {
+  background: rgba(15, 15, 26, 0.92);
+  backdrop-filter: blur(8px);
+  border: 1px solid var(--sig-line);
+}
+
+/* ------------------------------------------------------------------ */
+/* Painéis translúcidos sobre o mapa                                   */
+/* ------------------------------------------------------------------ */
+.sig-glass {
+  background: var(--sig-panel);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+  border: 1px solid var(--sig-line);
+  border-radius: 16px;
+  box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  color: #fff;
+}
+.sig-glass-head {
+  background: linear-gradient(90deg, rgba(86, 84, 201, 0.55), rgba(59, 58, 149, 0.25));
+  border-bottom: 1px solid var(--sig-line);
+}
+.sig-eyebrow {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+/* Botões de controlo do mapa */
+.sig-mapbtn {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(18, 18, 30, 0.72);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  color: #e8e8f0;
+  border: 1px solid var(--sig-line);
+  transition: background 0.15s, color 0.15s, transform 0.15s;
+}
+.sig-mapbtn:hover {
+  background: rgba(40, 40, 60, 0.85);
+  color: #fff;
+}
+.sig-mapbtn:active {
+  transform: scale(0.96);
+}
+.sig-mapbtn.active {
+  background: linear-gradient(135deg, var(--sig-indigo-2), var(--sig-indigo));
+  color: #fff;
+  border-color: rgba(255, 255, 255, 0.18);
+}
+.sig-mapbtn.light {
+  background: rgba(255, 255, 255, 0.9);
+  color: #23233a;
+  border-color: rgba(15, 15, 26, 0.08);
+}
+.sig-mapbtn.light:hover {
+  background: #fff;
+}
+.sig-btngroup {
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 10px 24px -12px rgba(0, 0, 0, 0.6);
+}
+.sig-btngroup .sig-mapbtn {
+  border-radius: 0;
+  border-width: 0 0 1px 0;
+}
+.sig-btngroup .sig-mapbtn:last-child {
+  border-bottom: 0;
+}
+
+/* Selects (filtros da visão geral) */
+.sig-select {
+  appearance: none;
+  background: rgba(18, 18, 30, 0.72)
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='white' stroke-opacity='0.7' stroke-width='2.5'><path d='M6 9l6 6 6-6'/></svg>")
+    no-repeat right 14px center;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  color: #fff;
+  border-radius: 12px;
+  height: 42px;
+  padding: 0 38px 0 14px;
+  font-size: 15px;
+  font-weight: 500;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 10px 24px -14px rgba(0, 0, 0, 0.7);
+  width: 100%;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+.sig-select:hover {
+  border-color: rgba(255, 255, 255, 0.25);
+}
+.sig-select:focus {
+  outline: none;
+  border-color: #8d8cc4;
+  box-shadow: 0 0 0 3px rgba(141, 140, 196, 0.3);
+}
+.sig-select option,
+.sig-select optgroup {
+  background: #1a1a28;
+  color: #fff;
+}
+
+/* Campos de formulário escuros */
+.sig-input {
+  width: 100%;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  color: #f2f2f7;
+  border-radius: 10px;
+  padding: 9px 12px;
+  font-size: 14px;
+  transition: border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+.sig-input:hover {
+  border-color: rgba(255, 255, 255, 0.18);
+}
+.sig-input:focus {
+  outline: none;
+  background: rgba(255, 255, 255, 0.06);
+  border-color: #8d8cc4;
+  box-shadow: 0 0 0 3px rgba(141, 140, 196, 0.25);
+}
+.sig-input::placeholder {
+  color: rgba(255, 255, 255, 0.35);
+}
+select.sig-input option,
+select.sig-input optgroup {
+  background: #1a1a28;
+}
+.sig-input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(1);
+  opacity: 0.6;
+}
+
+/* Botões */
+.sig-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 14px;
+  transition: transform 0.12s, filter 0.15s, background 0.15s, box-shadow 0.15s;
+}
+.sig-btn:active {
+  transform: scale(0.98);
+}
+.sig-btn:disabled {
+  opacity: 0.55;
+  pointer-events: none;
+}
+.sig-btn-primary {
+  background: linear-gradient(135deg, #e08a4f, #c4703d);
+  color: #fff;
+  box-shadow: 0 10px 22px -12px rgba(196, 112, 61, 0.9);
+}
+.sig-btn-primary:hover {
+  filter: brightness(1.07);
+}
+.sig-btn-indigo {
+  background: linear-gradient(135deg, var(--sig-indigo-2), var(--sig-indigo));
+  color: #fff;
+  box-shadow: 0 10px 22px -12px rgba(59, 58, 149, 0.9);
+}
+.sig-btn-indigo:hover {
+  filter: brightness(1.08);
+}
+.sig-btn-ghost {
+  background: rgba(255, 255, 255, 0.06);
+  color: #fff;
+  border: 1px solid var(--sig-line);
+}
+.sig-btn-ghost:hover {
+  background: rgba(255, 255, 255, 0.11);
+}
+
+/* Pílulas (legenda / estados) */
+.sig-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 999px;
+  padding: 6px 14px 6px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #fff;
+  border: 1px solid transparent;
+  transition: background 0.15s, opacity 0.15s, border-color 0.15s;
+}
+.sig-chip:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.sig-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.08);
+}
+
+/* Cartões de indicadores */
+.sig-kpi {
+  position: relative;
+  overflow: hidden;
+  text-align: left;
+  border-radius: 16px;
+  padding: 14px 16px;
+  color: #fff;
+  background: linear-gradient(145deg, rgba(86, 84, 201, 0.92), rgba(43, 42, 110, 0.92));
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 18px 36px -20px rgba(0, 0, 0, 0.8);
+  transition: transform 0.18s ease, opacity 0.18s, box-shadow 0.18s;
+}
+.sig-kpi:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 24px 40px -20px rgba(0, 0, 0, 0.85);
+}
+.sig-kpi::after {
+  content: "";
+  position: absolute;
+  right: -30px;
+  top: -30px;
+  width: 110px;
+  height: 110px;
+  border-radius: 999px;
+  background: var(--kpi, #fff);
+  opacity: 0.18;
+  filter: blur(8px);
+}
+.sig-kpi.sig-kpi-plain {
+  text-align: center;
+}
+.sig-kpi.sig-kpi-plain::after {
+  display: none;
+}
+.sig-kpi .bar {
+  height: 4px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+}
+.sig-kpi .bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--kpi, #fff);
+  transition: width 0.6s ease;
+}
+
+/* Páginas claras (repositório, guia, administração) */
+.sig-page {
+  background:
+    radial-gradient(1200px 500px at 100% -10%, rgba(86, 84, 201, 0.1), transparent 60%),
+    radial-gradient(900px 400px at -10% 110%, rgba(224, 138, 79, 0.08), transparent 60%),
+    #f5f5f9;
+}
+.sig-card {
+  background: #fff;
+  border: 1px solid rgba(15, 15, 26, 0.07);
+  border-radius: 16px;
+  box-shadow: 0 1px 2px rgba(15, 15, 26, 0.04), 0 12px 28px -18px rgba(15, 15, 26, 0.25);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+.sig-card.hoverable:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 1px 2px rgba(15, 15, 26, 0.04), 0 22px 40px -20px rgba(15, 15, 26, 0.35);
+}
+.sig-page-title {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  background: linear-gradient(90deg, #2f2e7a, #5654c9);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Entrada suave */
+@keyframes sig-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.sig-in {
+  animation: sig-in 0.35s ease both;
+}
+
+/* Barras de deslocamento finas */
+.sig-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
+}
+.sig-scroll::-webkit-scrollbar {
+  width: 8px;
+}
+.sig-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+  border-radius: 8px;
+}
+.sig-page.sig-scroll,
+.sig-page .sig-scroll {
+  scrollbar-color: rgba(15, 15, 26, 0.18) transparent;
+}
+.sig-page.sig-scroll::-webkit-scrollbar-thumb {
+  background: rgba(15, 15, 26, 0.16);
+}
+.sig-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* Etiquetas de data no swipe */
+.sig-swipe-label {
+  position: absolute;
+  top: 16px;
+  z-index: 5;
+  pointer-events: none;
+  white-space: nowrap;
+  background: rgba(15, 15, 26, 0.78);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  color: #fff;
+  border-radius: 14px;
+  padding: 8px 14px;
+  font-size: 13px;
+  line-height: 1.25;
+  box-shadow: 0 14px 30px -14px rgba(0, 0, 0, 0.8);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  transition: left 0.05s linear, right 0.05s linear;
+}
+.sig-swipe-label .k {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: #f0a873;
+  display: block;
+}
+.sig-swipe-label .d {
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+/* ------------------------------------------------------------------ */
+/* Ajustes ao tema do ArcGIS                                           */
+/* ------------------------------------------------------------------ */
+.sig-app .esri-view .esri-view-surface--inset-outline:focus::after {
+  outline: none !important;
+}
+.sig-app .esri-attribution {
+  background: rgba(15, 15, 26, 0.55);
+  color: rgba(255, 255, 255, 0.75);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  font-size: 11px;
+}
+.sig-app .esri-attribution a {
+  color: rgba(255, 255, 255, 0.85);
+}
+.sig-app .esri-search {
+  width: 320px;
+}
+.sig-app .esri-widget,
+.sig-app .esri-popup__main-container {
+  font-family: "Inter", system-ui, sans-serif;
+}
+.sig-app .esri-ui .esri-widget,
+.sig-app .esri-ui .esri-component {
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 14px 30px -16px rgba(0, 0, 0, 0.75);
+}
+.sig-app .esri-feature-fields__field-header {
+  color: rgba(255, 255, 255, 0.6);
+  font-weight: 500;
+}
+.sig-app .esri-swipe__divider {
+  background-color: rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 12px rgba(0, 0, 0, 0.5);
+}
