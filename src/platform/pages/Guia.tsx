@@ -1,5 +1,6 @@
 import React, { useRef } from "react";
 import { ArrowRight } from "lucide-react";
+import { MODULOS } from "../config";
 
 const SECCOES: { id: string; titulo: string; corpo: React.ReactNode }[] = [
     {
@@ -25,7 +26,7 @@ const SECCOES: { id: string; titulo: string; corpo: React.ReactNode }[] = [
                     <li>Análise de Mudanças;</li>
                     <li>Localização e Perímetro;</li>
                     <li>Alertas — Detecção por Satélite;</li>
-                    <li>Repositório de imagens;</li>
+                    {MODULOS.repositorio && <li>Repositório de imagens;</li>}
                     <li>Cadastro de Projectos;</li>
                     <li>Guia do Utilizador;</li>
                     <li>Utilizadores e Auditoria (administradores).</li>
@@ -100,11 +101,15 @@ const SECCOES: { id: string; titulo: string; corpo: React.ReactNode }[] = [
             </p>
         ),
     },
-    {
-        id: "repositorio",
-        titulo: "Repositório de Imagens",
-        corpo: <p>Lista as imagens de alta resolução adquiridas para os projectos, com data de aquisição, e permite visualizá-las no mapa.</p>,
-    },
+    ...(MODULOS.repositorio
+        ? [
+              {
+                  id: "repositorio",
+                  titulo: "Repositório de Imagens",
+                  corpo: <p>Lista as imagens de alta resolução adquiridas para os projectos, com data de aquisição, e permite visualizá-las no mapa.</p>,
+              },
+          ]
+        : []),
     {
         id: "acesso",
         titulo: "Acesso e perfis",
@@ -117,7 +122,7 @@ const SECCOES: { id: string; titulo: string; corpo: React.ReactNode }[] = [
                 </p>
                 <ul className="list-disc pl-6 mt-4 space-y-1">
                     <li><b>Leitor</b>: consulta todos os módulos.</li>
-                    <li><b>Editor</b>: também cadastra e edita projectos e adiciona imagens ao repositório.</li>
+                    <li><b>Editor</b>: também cadastra e edita projectos{MODULOS.repositorio ? " e adiciona imagens ao repositório" : ""}.</li>
                     <li><b>Administrador</b>: também gere utilizadores e consulta a auditoria (quem entrou, criou, editou ou eliminou).</li>
                 </ul>
                 <p className="mt-4">A palavra-passe pode ser alterada a qualquer momento no menu do utilizador (canto superior direito).</p>

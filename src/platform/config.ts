@@ -135,3 +135,9 @@ export const ATTR_LABELS: [string, string[]][] = [
     ["Data de Fim", ["Data_Fim"]],
     ["Relatório", ["Relatorio", "Rel_Fiscal"]],
 ];
+
+/** Módulos que podem ser ligados/desligados sem apagar código. */
+export const MODULOS = {
+    /** Repositório de Imagens: desactivado. As imagens GGPEN continuam a ser usadas na Análise de Mudanças. */
+    repositorio: false,
+};

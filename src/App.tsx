@@ -2,6 +2,7 @@ import { Suspense, lazy } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import Landing from "./Landing";
 import { AuthProvider } from "./platform/AuthContext";
+import { MODULOS } from "./platform/config";
 
 // A plataforma (ArcGIS) só é descarregada quando o utilizador entra.
 const Login = lazy(() => import("./platform/pages/Login"));
@@ -39,7 +40,7 @@ export function App() {
                         <Route path="analise" element={<Analise />} />
                         <Route path="localizacao" element={<Localizacao />} />
                         <Route path="alertas" element={<Alertas />} />
-                        <Route path="repositorio" element={<Repositorio />} />
+                        <Route path="repositorio" element={MODULOS.repositorio ? <Repositorio /> : <Navigate to="/app" replace />} />
                         <Route path="cadastro" element={<Cadastro />} />
                         <Route path="guia" element={<Guia />} />
                         <Route path="utilizadores" element={<Utilizadores />} />

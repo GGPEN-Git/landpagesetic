@@ -6,13 +6,14 @@ import "./platform.css";
 import { useAuth } from "./AuthContext";
 import { PAPEIS, type Papel } from "./api";
 import { MudarPassword } from "./pages/Login";
+import { MODULOS } from "./config";
 
 export const NAV = [
     { to: "/app", end: true, icon: House, label: "Visão Geral" },
     { to: "/app/analise", icon: SquareSplitHorizontal, label: "Análise de Mudanças" },
     { to: "/app/localizacao", icon: MapPin, label: "Localização e Perímetro" },
     { to: "/app/alertas", icon: TriangleAlert, label: "Alertas — Detecção por Satélite" },
-    { to: "/app/repositorio", icon: Images, label: "Repositório de Imagens" },
+    ...(MODULOS.repositorio ? [{ to: "/app/repositorio", icon: Images, label: "Repositório de Imagens" }] : []),
     { to: "/app/cadastro", icon: FilePlus2, label: "Cadastro de Projectos" },
     { to: "/app/guia", icon: Info, label: "Guia do Utilizador" },
     { to: "/app/utilizadores", icon: Users, label: "Utilizadores e Auditoria", papeis: ["admin"] as Papel[] },
@@ -45,14 +46,7 @@ function Header() {
     return (
         <header className="sig-header h-[52px] flex items-center justify-between pl-4 pr-5 shrink-0 relative z-30">
             <div className="flex items-center gap-4 min-w-0">
-                <a href="/" className="flex items-center gap-3 shrink-0" title="Página inicial">
-                    <img src="/GGPEN_LOGO-scaled (1).png" alt="GGPEN" className="h-7 w-auto" />
-                    <img src="/setic_logo_nobackgd.png" alt="SETIC-FP" className="h-9 w-auto" />
-                    <img src="/dnoe.png" alt="DNOE" className="h-6 w-auto" />
-                    <img src="/dnip.png" alt="DNIP" className="h-5 w-auto" />
-                </a>
-                <span className="hidden lg:block w-px h-7 bg-stone-200" />
-                <div className="hidden lg:block min-w-0 leading-tight">
+                <div className="min-w-0 leading-tight">
                     <div className="text-[10px] font-semibold tracking-[0.18em] uppercase text-[#e08a4f]">Tech-Gest SIGPIP</div>
                     <h1 className="truncate text-[16px] font-semibold text-[#2f2e7a] tracking-tight">Monitoramento de Projectos de Investimento Público</h1>
                 </div>
