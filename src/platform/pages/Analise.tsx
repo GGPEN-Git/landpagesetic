@@ -12,7 +12,7 @@ import { getEstradas, getImagens } from "../api";
 import { useMapView } from "../useMapView";
 import { MapControls } from "../MapControls";
 import { clean, fmtDate, fmtDateISO, fmtMoney, fmtNumber, getWaybackCapture, getWaybackReleases, WaybackRelease } from "../lib";
-import { ImageOption, createRoadLayer, imageOptionsForProject, layerFor } from "../roadLayers";
+import { ImageOption, ajustarMascara, createRoadLayer, imageOptionsForProject, layerFor } from "../roadLayers";
 
 type Row = { label: string; value: string; link?: boolean };
 
@@ -172,7 +172,7 @@ export default function Analise() {
                         seen.set(c.date, {
                             key: `wb:${r.num}`,
                             kind: "wb",
-                            label: "Esri Wayback",
+                            label: "Histórico de satélite",
                             date: c.date,
                             release: r.date,
                             source: c.source,
@@ -205,7 +205,7 @@ export default function Analise() {
         if (o) return o;
         if (key.startsWith("wb:")) {
             const r = allWb.find((x) => `wb:${x.num}` === key);
-            if (r) return { key, kind: "wb", label: "Esri Wayback", date: null, release: r.date, wb: r };
+            if (r) return { key, kind: "wb", label: "Histórico de satélite", date: null, release: r.date, wb: r };
         }
         return null;
     };
@@ -221,7 +221,7 @@ export default function Analise() {
                 setOptions((prev) =>
                     prev.some((o) => o.key === k)
                         ? prev
-                        : [...prev, { key: k, kind: "wb" as const, label: "Esri Wayback", date: c?.date ?? null, release: r.date, source: c?.source, resolution: c?.resolution, wb: r }].sort(
+                        : [...prev, { key: k, kind: "wb" as const, label: "Histórico de satélite", date: c?.date ?? null, release: r.date, source: c?.source, resolution: c?.resolution, wb: r }].sort(
                               (a, b) => (a.date ?? "").localeCompare(b.date ?? "")
                           )
                 )
@@ -264,11 +264,24 @@ export default function Analise() {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [view, swipeOn, antes, depois, allWb.length]);
 
+    // Máscara de "sem dados" das imagens GGPEN conforme a escala (ver ajustarMascara)
+    useEffect(() => {
+        if (!view) return;
+        const aplicar = () => imageLayers.current.forEach((l) => l.load().then(() => ajustarMascara(l, view.scale)).catch(() => undefined));
+        aplicar();
+        const h = reactiveUtils.watch(
+            () => view.stationary && view.scale,
+            (s) => s && aplicar()
+        );
+        return () => h.remove();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [view, antes, depois, swipeOn]);
+
     // Enquadra o mapa na área coberta pelas imagens GGPEN escolhidas (cobrem às vezes só ~1 km)
     useEffect(() => {
         if (!view) return;
         if (!footprints.current) {
-            footprints.current = new GraphicsLayer({ title: "Limites das imagens GGPEN", listMode: "hide" });
+            footprints.current = new GraphicsLayer({ title: "Limites das imagens do projecto", listMode: "hide" });
             view.map!.add(footprints.current);
         }
         const fp = footprints.current;
@@ -329,10 +342,10 @@ export default function Analise() {
     const d = optionByKey(depois);
     const describe = (o: ImageOption | null) => {
         if (!o) return { date: "—", sub: "" };
-        if (o.kind === "img") return { date: fmtDateISO(o.date!), sub: `${o.label} · GGPEN` };
+        if (o.kind === "img") return { date: fmtDateISO(o.date!), sub: `${o.label} · Imagem do projecto` };
         return {
             date: o.date ? fmtDateISO(o.date) : `versão ${fmtDateISO(o.release!)}`,
-            sub: `Esri Wayback${o.source ? ` · ${o.source}` : ""}${o.resolution ? ` · ${String(o.resolution).replace(".", ",")} m` : ""}`,
+            sub: `Histórico de satélite${o.source ? ` · ${o.source}` : ""}${o.resolution ? ` · ${String(o.resolution).replace(".", ",")} m` : ""}`,
         };
     };
     const da = describe(a);
@@ -341,7 +354,7 @@ export default function Analise() {
     const optionLabel = (o: ImageOption) =>
         o.kind === "img"
             ? `${o.label} ${fmtDateISO(o.date!)}`
-            : `Wayback — captura ${o.date ? fmtDateISO(o.date) : "?"}${o.source ? ` (${o.source})` : ""}`;
+            : `Histórico — captura ${o.date ? fmtDateISO(o.date) : "?"}${o.source ? ` (${o.source})` : ""}`;
 
     const wbGroups = useMemo(() => {
         const g = new Map<string, WaybackRelease[]>();
@@ -357,7 +370,7 @@ export default function Analise() {
         <select className="sig-input" value={value} onChange={(e) => onChange(e.target.value)}>
             <option value="">— Seleccionar —</option>
             {options.some((o) => o.kind === "img") && (
-                <optgroup label="Imagens do projecto (GGPEN)">
+                <optgroup label="Imagens do projecto">
                     {options
                         .filter((o) => o.kind === "img")
                         .map((o) => (
@@ -368,7 +381,7 @@ export default function Analise() {
                 </optgroup>
             )}
             {options.some((o) => o.kind === "wb") && (
-                <optgroup label="Datas distintas neste local (Esri Wayback)">
+                <optgroup label="Histórico de satélite neste local">
                     {options
                         .filter((o) => o.kind === "wb")
                         .map((o) => (
@@ -379,7 +392,7 @@ export default function Analise() {
                 </optgroup>
             )}
             {wbGroups.map(([y, rels]) => (
-                <optgroup key={y} label={`Todas as versões Wayback — ${y}`}>
+                <optgroup key={y} label={`Todas as versões do histórico — ${y}`}>
                     {rels.map((r) => (
                         <option key={r.num} value={`wb:${r.num}`}>
                             Versão de {fmtDateISO(r.date)}
@@ -474,7 +487,7 @@ export default function Analise() {
                                     </span>
                                     <span className={`flex-1 min-w-0 truncate text-[14.5px] ${on ? "font-semibold text-white" : "font-medium text-white/80"}`}>{p.name}</span>
                                     {p.images && p.images.length > 0 && (
-                                        <span className="shrink-0 text-[10px] font-semibold rounded-full px-2 py-0.5 bg-emerald-400/15 text-emerald-300" title="Tem imagens GGPEN">
+                                        <span className="shrink-0 text-[10px] font-semibold rounded-full px-2 py-0.5 bg-emerald-400/15 text-emerald-300" title="Tem imagens do projecto">
                                             {p.images.length} img
                                         </span>
                                     )}
@@ -609,7 +622,7 @@ export default function Analise() {
                                     )}
                                     {loadingDates
                                         ? "A procurar datas de captura disponíveis para este local…"
-                                        : "Arraste o divisor no mapa. As datas são as de captura da imagem; no Esri Wayback vêm dos metadados oficiais."}
+                                        : "Arraste o divisor no mapa. As datas são as de captura da imagem; no histórico de satélite vêm dos metadados oficiais."}
                                 </p>
                                 {a && d && a.key === d.key && <p className="text-xs text-amber-300">Escolha duas imagens diferentes para comparar.</p>}
                             </div>
@@ -637,7 +650,7 @@ export default function Analise() {
                             {(a?.kind === "img" || d?.kind === "img") && (
                                 <div className="flex items-center gap-2.5 text-[13px] text-white/85 pt-1 mt-1 border-t border-white/10">
                                     <span className="w-5 h-3.5 rounded-[4px] border-2 border-dashed border-[#f0a873]" />
-                                    Limite da imagem GGPEN
+                                    Limite da imagem do projecto
                                 </div>
                             )}
                         </div>
@@ -691,7 +704,7 @@ export default function Analise() {
                     )}
                     {sel.images?.length ? (
                         <div className="px-5 py-5">
-                            <div className="sig-eyebrow mb-3">Imagens GGPEN</div>
+                            <div className="sig-eyebrow mb-3">Imagens do projecto</div>
                             <ol className="relative border-l border-white/10 ml-1.5 space-y-3">
                                 {IMAGES.filter((i) => sel.images!.includes(i.id)).map((i) => (
                                     <li key={i.id} className="pl-4 relative">

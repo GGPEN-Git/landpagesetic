@@ -1,5 +1,6 @@
 import FeatureLayer from "@arcgis/core/layers/FeatureLayer";
 import ImageryTileLayer from "@arcgis/core/layers/ImageryTileLayer";
+import * as rasterFunctionUtils from "@arcgis/core/layers/support/rasterFunctionUtils";
 import WebTileLayer from "@arcgis/core/layers/WebTileLayer";
 import { ROAD_CLASSES, type ImageSource } from "./config";
 import type { WaybackRelease } from "./lib";
@@ -80,16 +81,40 @@ export function layerFor(opt: ImageOption): __esri.Layer {
     if (opt.kind === "img") {
         // minScale/maxScale = 0: as imagens GGPEN são publicadas só para zoom muito próximo (~1:5 000);
         // assim continuam visíveis ao afastar (o ArcGIS reamostra o nível mais grosseiro).
-        layer = new ImageryTileLayer({ url: opt.url!, title: `${opt.label} ${opt.date}`, minScale: 0, maxScale: 0 });
+        layer = new ImageryTileLayer({
+            url: opt.url!,
+            title: `${opt.label} ${opt.date}`,
+            minScale: 0,
+            maxScale: 0,
+        });
     } else {
         layer = new WebTileLayer({
             urlTemplate: opt.wb!.url,
-            title: `Esri Wayback ${opt.wb!.date}`,
+            title: `Histórico de satélite ${opt.wb!.date}`,
             copyright: "Esri, Vantor, Earthstar Geographics",
         });
     }
     layerCache.set(opt.key, layer);
     return layer;
+}
+
+// Os serviços GGPEN não definem "sem dados": a margem fora da área fotografada vem a preto (0,0,0).
+// A máscara torna transparentes os píxeis com as 3 bandas a 0, deixando ver o mapa de fundo.
+// (um objecto novo por camada: a mesma função raster não deve ser partilhada entre camadas)
+const mascara = () => rasterFunctionUtils.mask({ noDataValues: [[0], [0], [0]], noDataInterpretation: "match-all" });
+
+/**
+ * Liga a máscara de "sem dados" só dentro das escalas publicadas da imagem. Mais afastado, o ArcGIS
+ * reamostra o nível mais grosseiro, e com uma função raster activa a imagem deixava de aparecer.
+ */
+export function ajustarMascara(layer: __esri.Layer, escala: number) {
+    if (layer.type !== "imagery-tile" || !layer.loaded) return;
+    const l = layer as ImageryTileLayer;
+    const lods = l.tileInfo?.lods ?? [];
+    const maisGrosseira = lods.length ? Math.max(...lods.map((x) => x.scale)) : Infinity;
+    const querMascara = escala <= maisGrosseira * 1.02;
+    if (querMascara && !l.rasterFunction) l.rasterFunction = mascara();
+    else if (!querMascara && l.rasterFunction) l.rasterFunction = null;
 }
 
 export function imageOptionsForProject(images: ImageSource[], imageIds: string[] = []): ImageOption[] {
@@ -101,6 +126,6 @@ export function imageOptionsForProject(images: ImageSource[], imageIds: string[]
             label: i.label,
             date: i.date,
             url: i.url,
-            source: i.fornecedor || "GGPEN / SETIC-FP",
+            source: i.fornecedor || "SETIC-FP",
         }));
 }

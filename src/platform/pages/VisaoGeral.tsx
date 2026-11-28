@@ -40,7 +40,7 @@ function popupContent(p: Projecto) {
         ["Data de início", fmtData(p.data_inicio)],
         ["Data de fim", fmtData(p.data_fim)],
         ["Empreiteiro", clean(p.empreiteiro)],
-        ["Origem", p.origem === "arcgis" ? "Serviço ArcGIS (SIGPIP)" : `Cadastro na plataforma (${p.criado_por ?? "—"})`],
+        ["Origem", p.origem === "arcgis" ? "SIGPIP" : `Cadastro na plataforma (${p.criado_por ?? "—"})`],
         ["Última edição", p.actualizado_em ? new Date(p.actualizado_em).toLocaleDateString("pt-PT") : ""],
     ];
     const el = document.createElement("div");
@@ -148,7 +148,7 @@ export default function VisaoGeral() {
                     const p = deArcgis(f.attributes, f.geometry as __esri.Point);
                     lista.push({ id: p.id, provincia: clean(p.provincia), municipio: clean(p.municipio), projecto: p.nome, status: p.estado, geometry: f.geometry as __esri.Point, dados: p });
                 }
-            } else erros.push("serviço ArcGIS de pontos monitorados indisponível");
+            } else erros.push("serviço de pontos monitorados indisponível");
             if (bd.status === "fulfilled") {
                 for (const p of bd.value)
                     lista.push({ id: p.id, provincia: clean(p.provincia), municipio: clean(p.municipio), projecto: p.nome, status: p.estado, geometry: new Point({ longitude: p.lon, latitude: p.lat }), dados: p });
@@ -336,10 +336,10 @@ export default function VisaoGeral() {
                 {actualizado && (
                     <button
                         onClick={() => carregarRef.current()}
-                        title="Os pontos são lidos directamente do serviço ArcGIS. Clique para reler agora."
+                        title="Os pontos são lidos directamente da fonte de dados. Clique para actualizar agora."
                         className="flex items-center gap-1.5 border-t border-white/10 px-4 py-2.5 text-white/70 hover:text-white hover:bg-white/5 text-[11px] font-medium"
                     >
-                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" /> <RefreshCw className="w-3 h-3" /> Dados ArcGIS · actualizado às{" "}
+                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" /> <RefreshCw className="w-3 h-3" /> Dados actualizados às{" "}
                         {actualizado.toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })}
                     </button>
                 )}

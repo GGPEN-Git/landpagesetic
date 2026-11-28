@@ -67,7 +67,7 @@ const SECCOES: { id: string; titulo: string; corpo: React.ReactNode }[] = [
                         no mapa. <b>A data de cada imagem fica sempre visível junto ao divisor.</b>
                     </li>
                     <li>
-                        Estão disponíveis as imagens adquiridas pelo GGPEN para o projecto e o histórico do Esri World Imagery Wayback, com a data real de
+                        Estão disponíveis as imagens adquiridas para o projecto e o histórico de imagens de satélite, com a data real de
                         captura obtida dos metadados.
                     </li>
                     <li>Os botões à direita do mapa mostram/ocultam o traçado e permitem medir distâncias.</li>

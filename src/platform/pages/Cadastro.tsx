@@ -550,7 +550,7 @@ export default function Cadastro() {
                                             {p.custo ? ` · ${fmtMoney(p.custo, p.moeda)}` : ""}
                                         </div>
                                         <div className="text-white/40 text-[11px] mt-0.5">
-                                            {p.origem === "arcgis" ? "Importado do SIGPIP/ArcGIS" : `Cadastrado por ${p.criado_por ?? "—"}`}
+                                            {p.origem === "arcgis" ? "Importado do SIGPIP" : `Cadastrado por ${p.criado_por ?? "—"}`}
                                             {p.actualizado_por && p.origem === "cadastro" && p.actualizado_por !== p.criado_por ? ` · editado por ${p.actualizado_por}` : ""}
                                         </div>
                                     </div>

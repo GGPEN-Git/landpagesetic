@@ -135,7 +135,7 @@ function Sidebar() {
                     </span>
                 </NavLink>
             ))}
-            <div className="mt-auto text-[9px] font-semibold tracking-[0.2em] text-white/30 [writing-mode:vertical-rl] rotate-180 select-none">SETIC-FP · GGPEN</div>
+            <div className="mt-auto text-[9px] font-semibold tracking-[0.2em] text-white/30 [writing-mode:vertical-rl] rotate-180 select-none">SETIC-FP</div>
         </nav>
     );
 }
