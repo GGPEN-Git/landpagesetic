@@ -512,3 +512,160 @@ select.sig-input optgroup {
   background-color: rgba(255, 255, 255, 0.9);
   box-shadow: 0 0 12px rgba(0, 0, 0, 0.5);
 }
+
+/* ------------------------------------------------------------------ */
+/* Cartão do projecto (Visão Geral)                                    */
+/* ------------------------------------------------------------------ */
+.sig-pop-ancora {
+  position: absolute;
+  z-index: 25;
+  width: 340px;
+  pointer-events: auto;
+}
+.sig-pop {
+  font-family: "Inter", system-ui, sans-serif;
+  color: #e9e9f2;
+  font-size: 13px;
+  line-height: 1.4;
+  background: rgba(18, 18, 30, 0.9);
+  -webkit-backdrop-filter: blur(16px) saturate(150%);
+  backdrop-filter: blur(16px) saturate(150%);
+  border: 1px solid var(--sig-line);
+  border-radius: 16px;
+  box-shadow: 0 24px 48px -18px rgba(0, 0, 0, 0.8);
+  overflow: hidden;
+}
+.sig-pop .head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 12px 10px 16px;
+  background: linear-gradient(90deg, rgba(86, 84, 201, 0.55), rgba(59, 58, 149, 0.25));
+  border-bottom: 1px solid var(--sig-line);
+}
+.sig-pop h3 {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.3;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.sig-pop .x {
+  padding: 4px;
+  border-radius: 8px;
+  color: rgba(255, 255, 255, 0.7);
+}
+.sig-pop .x:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+}
+.sig-pop .corpo {
+  padding: 12px 16px 4px;
+  max-height: 46vh;
+  overflow-y: auto;
+}
+.sig-pop .top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.sig-pop .pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 3px 10px 3px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--c) 18%, transparent);
+  color: var(--c);
+  border: 1px solid color-mix(in srgb, var(--c) 40%, transparent);
+}
+.sig-pop .pill i {
+  width: 7px;
+  height: 7px;
+  border-radius: 99px;
+  background: var(--c);
+}
+.sig-pop .cls {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.6);
+}
+.sig-pop .loc {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: rgba(255, 255, 255, 0.85);
+  margin-bottom: 12px;
+}
+.sig-pop .grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.sig-pop .f {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 10px;
+  padding: 7px 10px;
+  min-width: 0;
+}
+.sig-pop .f.full {
+  grid-column: 1 / -1;
+}
+.sig-pop .f b {
+  display: block;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.5);
+  margin-bottom: 2px;
+}
+.sig-pop .f span {
+  display: block;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.sig-pop .f.big span {
+  font-size: 16px;
+  font-weight: 800;
+}
+.sig-pop .desc {
+  margin-top: 10px;
+  color: rgba(255, 255, 255, 0.75);
+}
+.sig-pop .foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 16px 12px;
+  border-top: 1px solid var(--sig-line);
+  margin-top: 8px;
+}
+.sig-pop .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-weight: 600;
+  font-size: 12.5px;
+  color: #fff;
+  background: linear-gradient(135deg, #e08a4f, #c4703d);
+  box-shadow: 0 8px 18px -10px rgba(196, 112, 61, 0.9);
+}
+.sig-pop .btn:hover {
+  filter: brightness(1.08);
+}
+.sig-pop .orig {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.45);
+  margin-left: auto;
+}

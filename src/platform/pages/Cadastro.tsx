@@ -226,7 +226,7 @@ export default function Cadastro() {
                 s.add(
                     new Graphic({
                         geometry: new Point({ longitude: p.lon, latitude: p.lat }),
-                        symbol: { type: "picture-marker", url: pinSvg(STATUS[p.estado].color), width: 15, height: 19.5, yoffset: 9 } as __esri.PictureMarkerSymbolProperties,
+                        symbol: { type: "picture-marker", url: pinSvg(STATUS[p.estado].color), width: 19, height: 24.7, yoffset: 11 } as __esri.PictureMarkerSymbolProperties,
                         popupTemplate: { title: p.nome, content: `${p.provincia ?? ""} · ${p.municipio ?? ""}<br/>${STATUS[p.estado].label}` },
                     })
                 );

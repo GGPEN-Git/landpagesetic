@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, RefreshCw, SlidersHorizontal, X } from "lucide-react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { ChevronDown, FileText, MapPin, RefreshCw, Search, SlidersHorizontal, X } from "lucide-react";
+import * as reactiveUtils from "@arcgis/core/core/reactiveUtils";
 import FeatureLayer from "@arcgis/core/layers/FeatureLayer";
 import GraphicsLayer from "@arcgis/core/layers/GraphicsLayer";
 import Graphic from "@arcgis/core/Graphic";
@@ -22,57 +23,69 @@ interface Ponto {
 }
 
 const pinSymbol = (k: StatusKey) =>
-    new PictureMarkerSymbol({ url: pinSvg(STATUS[k].color), width: 15, height: 19.5, yoffset: 9 });
+    new PictureMarkerSymbol({ url: pinSvg(STATUS[k].color), width: 19, height: 24.7, yoffset: 11 });
 
 const fmtData = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "");
 
-function popupContent(p: Projecto) {
-    const rows: [string, string][] = [
-        ["Província", clean(p.provincia)],
-        ["Município", clean(p.municipio)],
-        ["Comuna", clean(p.comuna)],
-        ["Classificação", clean(p.classificacao)],
-        ["Natureza", clean(p.natureza)],
-        ["Estado", STATUS[p.estado].label],
-        ["Custo", fmtMoney(p.custo, p.moeda || "AOA")],
+/** Cartão do projecto (substitui o pop-up do mapa). Os dados entram como texto: sem injecção de HTML. */
+function CartaoProjecto({ p, onFechar }: { p: Projecto; onFechar: () => void }) {
+    const local = [p.provincia, p.municipio, p.comuna].map(clean).filter(Boolean).join(" › ");
+    const campos: [string, string, string?][] = [
+        ["Custo", p.custo ? fmtMoney(p.custo, p.moeda || "AOA") : "", "big full"],
+        ["Início", fmtData(p.data_inicio)],
+        ["Fim", fmtData(p.data_fim)],
         ["Extensão", p.extensao_km ? `${p.extensao_km.toLocaleString("pt-PT")} km` : ""],
-        ["Abrangência", clean(p.abrangencia)],
-        ["Data de início", fmtData(p.data_inicio)],
-        ["Data de fim", fmtData(p.data_fim)],
-        ["Empreiteiro", clean(p.empreiteiro)],
-        ["Origem", p.origem === "arcgis" ? "SIGPIP" : `Cadastro na plataforma (${p.criado_por ?? "—"})`],
-        ["Última edição", p.actualizado_em ? new Date(p.actualizado_em).toLocaleDateString("pt-PT") : ""],
+        ["Natureza", clean(p.natureza)],
+        ["Empreiteiro", clean(p.empreiteiro), "full"],
+        ["Fiscalização", clean(p.fiscalizacao), "full"],
+        ["Abrangência", clean(p.abrangencia), "full"],
     ];
-    const el = document.createElement("div");
-    const table = document.createElement("table");
-    table.className = "esri-widget__table";
-    for (const [k, v] of rows.filter(([, v]) => v)) {
-        const tr = table.insertRow();
-        const th = document.createElement("th");
-        th.className = "esri-feature-fields__field-header";
-        th.textContent = k;
-        const td = document.createElement("td");
-        td.className = "esri-feature-fields__field-data";
-        td.textContent = v; // textContent: sem injecção de HTML vindo da BD
-        tr.append(th, td);
-    }
-    el.appendChild(table);
-    if (p.descricao && p.descricao !== p.nome) {
-        const d = document.createElement("p");
-        d.style.cssText = "margin-top:8px;opacity:.85";
-        d.textContent = p.descricao;
-        el.appendChild(d);
-    }
-    if (p.relatorio_url && /^https?:\/\//.test(p.relatorio_url)) {
-        const a = document.createElement("a");
-        a.href = p.relatorio_url;
-        a.target = "_blank";
-        a.rel = "noopener noreferrer";
-        a.textContent = "Abrir relatório de monitoramento (PDF)";
-        a.style.cssText = "display:inline-block;margin-top:10px;color:#9ec5ff;text-decoration:underline";
-        el.appendChild(a);
-    }
-    return el;
+    const relatorio = p.relatorio_url && /^https?:\/\//.test(p.relatorio_url) ? p.relatorio_url : null;
+    return (
+        <div className="sig-pop">
+            <div className="head">
+                <h3>{p.nome}</h3>
+                <button onClick={onFechar} aria-label="Fechar" className="x">
+                    <X className="w-4 h-4" />
+                </button>
+            </div>
+            <div className="corpo sig-scroll">
+                <div className="top">
+                    <span className="pill" style={{ ["--c" as string]: STATUS[p.estado].color }}>
+                        <i /> {STATUS[p.estado].label}
+                    </span>
+                    {clean(p.classificacao) && <span className="cls">{clean(p.classificacao)}</span>}
+                </div>
+                {local && (
+                    <div className="loc">
+                        <MapPin className="w-3.5 h-3.5 shrink-0 opacity-70" /> <span>{local}</span>
+                    </div>
+                )}
+                <div className="grid">
+                    {campos
+                        .filter(([, v]) => v)
+                        .map(([k, v, cls]) => (
+                            <div key={k} className={`f ${cls ?? ""}`}>
+                                <b>{k}</b>
+                                <span>{v}</span>
+                            </div>
+                        ))}
+                </div>
+                {p.descricao && p.descricao !== p.nome && <p className="desc">{p.descricao}</p>}
+            </div>
+            <div className="foot">
+                {relatorio && (
+                    <a className="btn" href={relatorio} target="_blank" rel="noopener noreferrer">
+                        <FileText className="w-3.5 h-3.5" /> Abrir relatório
+                    </a>
+                )}
+                <span className="orig">
+                    {p.origem === "arcgis" ? "Fonte: SIGPIP" : `Cadastrado por ${p.criado_por ?? "—"}`}
+                    {p.actualizado_em ? ` · ${new Date(p.actualizado_em).toLocaleDateString("pt-PT")}` : ""}
+                </span>
+            </div>
+        </div>
+    );
 }
 
 const isoDePt = (s: unknown) => {
@@ -132,6 +145,22 @@ export default function VisaoGeral() {
     const [statusOff, setStatusOff] = useState<Set<StatusKey>>(new Set());
     const [erro, setErro] = useState("");
     const layerRef = useRef<GraphicsLayer | null>(null);
+    // Pesquisa de projectos (independente dos filtros)
+    const [buscaAberta, setBuscaAberta] = useState(false);
+    const [busca, setBusca] = useState("");
+    const [buscaIdx, setBuscaIdx] = useState(0);
+    const buscaInput = useRef<HTMLInputElement>(null);
+    /** Projecto cujo cartão deve abrir quando o mapa terminar o zoom. */
+    const popupPendente = useRef<string | null>(null);
+    // Cartão do projecto seleccionado, ancorado ao pin
+    const [aberto, setAberto] = useState<Ponto | null>(null);
+    const [ancora, setAncora] = useState<{ x: number; y: number } | null>(null);
+    const cartaoRef = useRef<HTMLDivElement>(null);
+    const [cartaoH, setCartaoH] = useState(380);
+    useLayoutEffect(() => {
+        const h = cartaoRef.current?.offsetHeight;
+        if (h && h !== cartaoH) setCartaoH(h);
+    });
     const provGeoms = useRef<Map<string, __esri.Geometry>>(new Map());
 
     // Pontos monitorados lidos AO VIVO do serviço ArcGIS + projectos cadastrados na plataforma (BD).
@@ -197,6 +226,7 @@ export default function VisaoGeral() {
             labelingInfo: [
                 {
                     labelExpressionInfo: { expression: "$feature.Nome_Prov" },
+                    maxScale: 400000, // ao aproximar, os nomes das províncias deixam de tapar os pins
                     symbol: {
                         type: "text",
                         color: "white",
@@ -210,6 +240,7 @@ export default function VisaoGeral() {
         const layer = new GraphicsLayer({ title: "Projectos monitorados" });
         view.map!.addMany([provincias, layer]);
         layerRef.current = layer;
+        view.popupEnabled = false;
 
         provincias
             .queryFeatures({ where: "1=1", outFields: ["Nome_Prov"], returnGeometry: true })
@@ -252,7 +283,6 @@ export default function VisaoGeral() {
                         geometry: p.geometry,
                         symbol: pinSymbol(p.status),
                         attributes: { id: p.id },
-                        popupTemplate: { title: p.dados.nome, content: () => popupContent(p.dados) },
                     })
             )
         );
@@ -290,13 +320,80 @@ export default function VisaoGeral() {
             view.goTo(pg).catch(() => undefined);
             return;
         }
-        const geoms = filtradosSemEstado.filter((p) => !proj || p.projecto === proj).map((p) => p.geometry);
-        if (geoms.length === 1) view.goTo({ target: geoms[0], zoom: 13 }).catch(() => undefined);
-        else if (geoms.length) view.goTo(geoms).catch(() => undefined);
+        const pts = filtradosSemEstado.filter((p) => !proj || p.projecto === proj);
+        if (!pts.length) return;
+        const lons = pts.map((p) => p.geometry.longitude ?? 0);
+        const lats = pts.map((p) => p.geometry.latitude ?? 0);
+        const extensao = Math.max(Math.max(...lons) - Math.min(...lons), Math.max(...lats) - Math.min(...lats));
+        // um projecto (ou pontos a menos de ~300 m): aproxima ao nível do edifício
+        const alvo =
+            extensao < 0.003
+                ? { target: pts[0].geometry, zoom: 18 }
+                : pts.map((p) => p.geometry);
+        view.goTo(alvo, { duration: 1200 })
+            .then(() => {
+                const id = popupPendente.current;
+                popupPendente.current = null;
+                const pt = id ? todos.find((x) => x.id === id) : null;
+                if (pt) setAberto(pt);
+            })
+            .catch(() => undefined);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [prov, mun, proj, view, todos.length]);
 
+    // Clique num pin abre o cartão; clique noutro sítio fecha-o
+    const todosRef = useRef(todos);
+    todosRef.current = todos;
+    useEffect(() => {
+        if (!view) return;
+        const h = view.on("click", async (e: { x: number; y: number }) => {
+            const r = await view.hitTest(e, { include: layerRef.current ? [layerRef.current] : [] });
+            const hit = r.results.find((x) => x.type === "graphic") as { graphic: __esri.Graphic } | undefined;
+            const id = hit?.graphic.attributes?.id;
+            setAberto(id ? (todosRef.current.find((x) => x.id === id) ?? null) : null);
+        });
+        return () => h.remove();
+    }, [view]);
+    // O cartão acompanha o pin quando o mapa se move
+    useEffect(() => {
+        if (!view || !aberto) return setAncora(null);
+        const pos = () => {
+            const s = view.toScreen(aberto.geometry);
+            setAncora(s ? { x: s.x, y: s.y } : null);
+        };
+        pos();
+        const h = reactiveUtils.watch(() => [view.extent, view.width, view.height], pos);
+        return () => h.remove();
+    }, [view, aberto]);
+    // fecha o cartão se o projecto deixar de estar visível com os filtros
+    useEffect(() => {
+        if (aberto && !filtrados.some((x) => x.id === aberto.id)) setAberto(null);
+    }, [filtrados, aberto]);
+
     const total = STATUS_ORDER.reduce((n, k) => n + contagem[k], 0);
+
+    const resultados = useMemo(() => {
+        const q = norm(busca);
+        if (q.length < 2) return [];
+        const termos = q.split(/\s+/);
+        return todos
+            .filter((p) => {
+                const alvo = norm(`${p.projecto} ${p.provincia} ${p.municipio} ${p.dados.classificacao ?? ""}`);
+                return termos.every((t) => alvo.includes(t));
+            })
+            .slice(0, 8);
+    }, [busca, todos]);
+
+    function escolherProjecto(p: Ponto) {
+        // preenche a cascata com a localização do projecto (vazia = "sem indicação")
+        setProv(p.provincia || SEM_VALOR);
+        setMun(p.municipio || SEM_VALOR);
+        setProj(p.projecto);
+        setStatusOff(new Set());
+        popupPendente.current = p.id;
+        setBusca("");
+        setBuscaAberta(false);
+    }
 
     const toggleStatus = (k: StatusKey) =>
         setStatusOff((s) => {
@@ -311,6 +408,28 @@ export default function VisaoGeral() {
         <div className="absolute inset-0">
             <div ref={ref} className="absolute inset-0" />
             <MapControls view={view} home={ANGOLA_EXTENT} className="top-5 left-5 sig-apos-filtros" />
+
+            {aberto && ancora && (
+                <div
+                    ref={cartaoRef}
+                    className="sig-pop-ancora"
+                    style={(() => {
+                        // ao lado do pin (à direita; à esquerda se não couber), centrado na vertical e dentro do mapa
+                        const W = view?.width ?? 0;
+                        const H = view?.height ?? 0;
+                        const larg = 340;
+                        const direita = ancora.x + 24 + larg <= W - 280; // 280: coluna de indicadores
+                        return {
+                            left: direita ? ancora.x + 24 : Math.max(12, ancora.x - 24 - larg),
+                            top: Math.max(12, Math.min(ancora.y - 12 - cartaoH / 2, H - cartaoH - 70)),
+                        };
+                    })()}
+                >
+                    <div className="sig-in">
+                        <CartaoProjecto p={aberto.dados} onFechar={() => setAberto(null)} />
+                    </div>
+                </div>
+            )}
 
             {/* Filtros (painel esquerdo) */}
             <div className="sig-glass sig-in sig-filtros absolute top-5 left-5 z-10 hidden md:flex flex-col overflow-hidden max-h-[calc(100%-120px)]">
@@ -328,6 +447,18 @@ export default function VisaoGeral() {
                         )}
                         <ChevronDown className={`w-4 h-4 ml-auto shrink-0 text-white/60 transition-transform ${filtrosAbertos ? "rotate-180" : ""}`} />
                     </button>
+                    <button
+                        onClick={() => {
+                            setBuscaAberta((o) => !o);
+                            setTimeout(() => buscaInput.current?.focus(), 0);
+                        }}
+                        className={`w-7 h-7 shrink-0 rounded-full flex items-center justify-center transition-colors ${buscaAberta ? "bg-[#e08a4f] text-white" : "bg-white/10 hover:bg-white/15 text-white/80"}`}
+                        title="Pesquisar projecto"
+                        aria-label="Pesquisar projecto"
+                        aria-expanded={buscaAberta}
+                    >
+                        <Search className="w-3.5 h-3.5" />
+                    </button>
                     {(prov || mun || proj || statusOff.size > 0) && (
                         <button
                             onClick={() => {
@@ -343,12 +474,63 @@ export default function VisaoGeral() {
                         </button>
                     )}
                 </div>
+                {buscaAberta && (
+                    <div className="sig-in border-b border-white/10 p-3">
+                        <div className="relative">
+                            <Search className="w-4 h-4 text-white/40 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                            <input
+                                ref={buscaInput}
+                                className="sig-input !pl-9 !pr-8"
+                                placeholder="Nome, província, município…"
+                                value={busca}
+                                onChange={(e) => {
+                                    setBusca(e.target.value);
+                                    setBuscaIdx(0);
+                                }}
+                                onKeyDown={(e) => {
+                                    if (e.key === "ArrowDown") (e.preventDefault(), setBuscaIdx((i) => Math.min(i + 1, resultados.length - 1)));
+                                    else if (e.key === "ArrowUp") (e.preventDefault(), setBuscaIdx((i) => Math.max(i - 1, 0)));
+                                    else if (e.key === "Enter" && resultados[buscaIdx]) escolherProjecto(resultados[buscaIdx]);
+                                    else if (e.key === "Escape") setBuscaAberta(false);
+                                }}
+                                aria-label="Pesquisar projecto"
+                            />
+                            {busca && (
+                                <button onClick={() => setBusca("")} className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-white/50 hover:text-white" aria-label="Limpar pesquisa">
+                                    <X className="w-3.5 h-3.5" />
+                                </button>
+                            )}
+                        </div>
+                        {busca.trim().length >= 2 && (
+                            <ul className="mt-2 max-h-[300px] overflow-y-auto sig-scroll space-y-0.5" role="listbox">
+                                {resultados.length === 0 && <li className="px-2 py-2 text-[12px] text-white/50">Nenhum projecto encontrado.</li>}
+                                {resultados.map((r, i) => (
+                                    <li key={r.id} role="option" aria-selected={i === buscaIdx}>
+                                        <button
+                                            onClick={() => escolherProjecto(r)}
+                                            onMouseEnter={() => setBuscaIdx(i)}
+                                            className={`w-full text-left flex gap-2.5 items-start rounded-lg px-2 py-2 ${i === buscaIdx ? "bg-white/10" : ""}`}
+                                        >
+                                            <img src={pinSvg(STATUS[r.status].color)} alt="" className="w-3.5 h-[18px] mt-0.5 shrink-0" />
+                                            <span className="min-w-0">
+                                                <span className="block text-[13px] font-medium leading-snug line-clamp-2">{r.projecto}</span>
+                                                <span className="block text-[11px] text-white/50 truncate">
+                                                    {[r.provincia, r.municipio].filter(Boolean).join(" › ") || "Sem localização indicada"} · {STATUS[r.status].label}
+                                                </span>
+                                            </span>
+                                        </button>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
+                    </div>
+                )}
                 <div className={`sig-filtros-corpo flex flex-col overflow-y-auto sig-scroll ${filtrosAbertos ? "" : "hidden"}`}>
                     {/* Em cascata: o município só fica disponível depois da província, e o projecto depois do município */}
                     {[
                         { label: "Província", value: prov, set: (v: string) => (setProv(v), setMun(""), setProj("")), opts: provincias, bloqueado: "" },
                         { label: "Município", value: mun, set: (v: string) => (setMun(v), setProj("")), opts: municipios, bloqueado: prov ? "" : "Seleccione primeiro a província" },
-                        { label: "Projecto", value: proj, set: setProj, opts: projectos, bloqueado: mun ? "" : "Seleccione primeiro o município" },
+                        { label: "Projecto", value: proj, set: (v: string) => ((popupPendente.current = filtradosSemEstado.find((x) => x.projecto === v)?.id ?? null), setProj(v)), opts: projectos, bloqueado: mun ? "" : "Seleccione primeiro o município" },
                     ].map((f) => (
                         <label key={f.label} className={`block ${f.bloqueado ? "cursor-not-allowed" : ""}`} title={f.bloqueado || undefined}>
                             <span className={`sig-eyebrow block mb-1.5 ${f.bloqueado ? "opacity-50" : ""}`}>{f.label}</span>

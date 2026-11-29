@@ -61,10 +61,12 @@ return s;
 `;
 
 /** Marcador em forma de pino (preto com centro colorido), como na plataforma original. */
+/** Pin do mapa: gota na cor do estado, contorno branco, ponto central branco e sombra suave. */
 export function pinSvg(color: string, size = 30) {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size * 1.3}" viewBox="0 0 24 31">
-  <path d="M12 0C5.4 0 0 5.3 0 11.9 0 20.6 12 31 12 31s12-10.4 12-19.1C24 5.3 18.6 0 12 0z" fill="#111" stroke="#fff" stroke-width="1.2"/>
-  <circle cx="12" cy="11.5" r="5" fill="${color}"/>
+  <defs><filter id="s" x="-40%" y="-30%" width="180%" height="170%"><feDropShadow dx="0" dy="1.2" stdDeviation="1.1" flood-color="#000" flood-opacity="0.45"/></filter></defs>
+  <path d="M12 1.6C6.6 1.6 2.3 5.9 2.3 11.2c0 7.1 9.7 18.2 9.7 18.2s9.7-11.1 9.7-18.2C21.7 5.9 17.4 1.6 12 1.6z" fill="${color}" stroke="#fff" stroke-width="2" filter="url(#s)"/>
+  <circle cx="12" cy="11.2" r="3.4" fill="#fff"/>
 </svg>`;
     return `data:image/svg+xml;base64,${btoa(svg)}`;
 }
