@@ -60,13 +60,12 @@ if (IndexOf(['EM_CARACTERIZACAO','AGUARDA_CONTRATO','EM_EXECUCAO','CONCLUIDO','S
 return s;
 `;
 
-/** Marcador em forma de pino (preto com centro colorido), como na plataforma original. */
-/** Pin do mapa: gota na cor do estado, contorno branco, ponto central branco e sombra suave. */
+/** Pin do mapa: marcador fino na cor do estado, contorno branco leve e círculo branco ao centro. */
 export function pinSvg(color: string, size = 30) {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size * 1.3}" viewBox="0 0 24 31">
-  <defs><filter id="s" x="-40%" y="-30%" width="180%" height="170%"><feDropShadow dx="0" dy="1.2" stdDeviation="1.1" flood-color="#000" flood-opacity="0.45"/></filter></defs>
-  <path d="M12 1.6C6.6 1.6 2.3 5.9 2.3 11.2c0 7.1 9.7 18.2 9.7 18.2s9.7-11.1 9.7-18.2C21.7 5.9 17.4 1.6 12 1.6z" fill="${color}" stroke="#fff" stroke-width="2" filter="url(#s)"/>
-  <circle cx="12" cy="11.2" r="3.4" fill="#fff"/>
+  <defs><filter id="s" x="-50%" y="-30%" width="200%" height="170%"><feDropShadow dx="0" dy="0.8" stdDeviation="0.7" flood-color="#000" flood-opacity="0.35"/></filter></defs>
+  <path d="M12 2.2C8.1 2.2 5 5.3 5 9.2c0 5.4 7 20.2 7 20.2s7-14.8 7-20.2c0-3.9-3.1-7-7-7z" fill="${color}" stroke="#fff" stroke-width="1.3" stroke-linejoin="round" filter="url(#s)"/>
+  <circle cx="12" cy="9.3" r="2.9" fill="#fff"/>
 </svg>`;
     return `data:image/svg+xml;base64,${btoa(svg)}`;
 }
