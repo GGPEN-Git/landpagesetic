@@ -190,7 +190,7 @@ export default function Alertas() {
     }, [sel, view]);
 
     return (
-        <div className="absolute inset-0 flex">
+        <div className="sig-pagina-doca absolute inset-0 flex">
             {/* Detecções: painel encostado à esquerda, sempre visível */}
             <aside className="sig-doca sig-detecoes sig-in">
                 <div className="px-5 pt-5 pb-3">
@@ -266,12 +266,12 @@ export default function Alertas() {
                 </div>
             </aside>
 
-            <div className="relative flex-1 min-w-0">
+            <div className="relative flex-1 min-w-0 min-h-0">
                 <div ref={ref} className="absolute inset-0" />
                 <MapControls view={view} home={null} className="top-5 left-5" />
 
                 {/* Legenda (como na Visão Geral) */}
-                <div className="sig-glass sig-legenda absolute left-1/2 -translate-x-1/2 bottom-8 z-10 flex flex-wrap items-center justify-center gap-1 p-1.5">
+                <div className="sig-glass sig-legenda w-max max-w-[calc(100%-40px)] absolute left-1/2 -translate-x-1/2 bottom-8 z-10 flex flex-wrap items-center justify-center gap-1 p-1.5">
                     {ROAD_CLASSES.map((c) => (
                         <span key={c.label} className="sig-chip">
                             <span className="w-3.5 h-3 rounded-[3px] ring-1 ring-white/30" style={{ background: c.color }} />

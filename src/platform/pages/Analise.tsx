@@ -84,6 +84,7 @@ export default function Analise() {
     const imageLayers = useRef<__esri.Layer[]>([]);
     const swipeRef = useRef<Swipe | null>(null);
     const footprints = useRef<GraphicsLayer | null>(null);
+    const [trocar, setTrocar] = useState(false);
     const semImagem = useRef<GraphicsLayer | null>(null);
 
     useEffect(() => {
@@ -284,13 +285,16 @@ export default function Analise() {
         if (!view) return;
         const a = optionByKey(antes);
         const d = optionByKey(depois);
-        view.map!.removeMany(imageLayers.current);
-        imageLayers.current = [];
+        // primeiro o swipe, depois as camadas: retirar camadas ainda ligadas ao swipe dá erro no ArcGIS (_clipLayer)
         if (swipeRef.current) {
+            swipeRef.current.leadingLayers.removeAll();
+            swipeRef.current.trailingLayers.removeAll();
             view.ui.remove(swipeRef.current);
             swipeRef.current.destroy();
             swipeRef.current = null;
         }
+        view.map!.removeMany(imageLayers.current);
+        imageLayers.current = [];
         const la = a ? layerFor(a) : null;
         const ld = d ? layerFor(d) : null;
         if (swipeOn && la && ld) {
@@ -298,20 +302,32 @@ export default function Analise() {
             view.map!.addMany(layers, 0);
             imageLayers.current = layers;
             if (semImagem.current) view.map!.reorder(semImagem.current, 0);
-            const sw = new Swipe({
-                view,
-                leadingLayers: [la],
-                trailingLayers: la === ld ? [] : [ld],
-                position: pos,
-                direction: "horizontal",
-            });
-            view.ui.add(sw);
-            swipeRef.current = sw;
-            const h = reactiveUtils.watch(
-                () => sw.position,
-                (p) => setPos(p),
-            );
-            return () => h.remove();
+            // O Swipe só é criado com as camadas já desenhadas: se a camada sair do mapa antes disso
+            // (trocar depressa de estrada ou de data), o próprio ArcGIS lança um erro em _clipLayer.
+            let cancelado = false;
+            let h: { remove(): void } | null = null;
+            Promise.all(layers.map((l) => view.whenLayerView(l)))
+                .then(() => {
+                    if (cancelado) return;
+                    const sw = new Swipe({
+                        view,
+                        leadingLayers: [la],
+                        trailingLayers: la === ld ? [] : [ld],
+                        position: pos,
+                        direction: "horizontal",
+                    });
+                    view.ui.add(sw);
+                    swipeRef.current = sw;
+                    h = reactiveUtils.watch(
+                        () => sw.position,
+                        (p) => setPos(p),
+                    );
+                })
+                .catch(() => undefined);
+            return () => {
+                cancelado = true;
+                h?.remove();
+            };
         } else if (ld || la) {
             const l = (ld || la)!;
             view.map!.add(l, 0);
@@ -512,72 +528,82 @@ export default function Analise() {
     const estadoKey = (Object.keys(STATUS) as (keyof typeof STATUS)[]).find((k) => STATUS[k].label === estadoRow?.value);
 
     const passo = !sel ? 1 : !a ? 2 : !d ? 3 : 4;
+    // a lista de estradas aparece até escolher uma, ou quando o utilizador clica em "Trocar"
+    const escolher = !sel || trocar;
 
     return (
-        <div className="absolute inset-0 flex">
-            {/* Painel Análise: encostado à esquerda, em passos; a lista de estradas aparece até escolher uma */}
+        <div className="sig-pagina-doca absolute inset-0 flex">
+            {/* Painel Análise: encostado à esquerda. Primeiro a lista de estradas; depois os passos */}
             <aside className="sig-doca sig-in">
                 <div className="px-5 pt-5 pb-1">
                     <div className="sig-eyebrow">Análise de Mudanças</div>
-                    <h2 className="text-[19px] font-bold mt-1">{sel ? "Análise" : "Escolha a estrada"}</h2>
+                    <div className="flex items-center gap-2 mt-1">
+                        <h2 className="text-[19px] font-bold flex-1">{escolher ? "Escolha a estrada" : "Análise"}</h2>
+                        {escolher && sel && (
+                            <button onClick={() => setTrocar(false)} className="text-[12px] font-medium text-white/70 hover:text-white bg-white/10 hover:bg-white/15 rounded-full px-3 py-1">
+                                Cancelar
+                            </button>
+                        )}
+                    </div>
                 </div>
                 <div className="flex-1 min-h-0 overflow-y-auto sig-scroll">
-                    <ol className="sig-passos sig-filtros-corpo flex flex-col">
-                        <li className={passo > 1 ? "feito" : "actual"}>
-                            <span className="n">1</span>
-                            <div className="min-w-0 flex-1">
-                                <span className="sig-eyebrow block mb-1.5">Projecto</span>
-                                <select className="sig-select" value={sel?.id ?? ""} onChange={(e) => setSel(PROJECTS.find((p) => p.id === e.target.value) ?? null)}>
-                                    <option value="">Seleccione a estrada</option>
-                                    {PROJECTS.map((p) => (
-                                        <option key={p.id} value={p.id}>
-                                            {p.name}
-                                            {p.images?.length ? ` (${p.images.length} img)` : ""}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-                        </li>
-                        {[
-                            {
-                                n: 2,
-                                titulo: "1.ª monitorização · antes",
-                                v: antes,
-                                set: setAntes,
-                            },
-                            {
-                                n: 3,
-                                titulo: "2.ª monitorização · depois",
-                                v: depois,
-                                set: setDepois,
-                            },
-                        ].map((x) => {
-                            const bloqueado = !sel || (x.n === 3 && !a);
-                            return (
-                                <li key={x.n} className={bloqueado ? "bloqueado" : passo > x.n ? "feito" : "actual"}>
-                                    <span className="n">{x.n}</span>
-                                    <div className="min-w-0 flex-1">
-                                        <span className="sig-eyebrow block mb-1.5">{x.titulo}</span>
-                                        {bloqueado ? (
-                                            <div className="sig-select flex items-center opacity-45 border-dashed cursor-not-allowed text-white/70 whitespace-nowrap overflow-hidden">
-                                                {!sel ? "Depois do passo 1" : "Depois do passo 2"}
-                                            </div>
-                                        ) : (
-                                            imageSelect(x.v, x.set)
-                                        )}
+                    {!escolher && (
+                        <ol className="sig-passos sig-filtros-corpo flex flex-col">
+                            <li className={passo > 1 ? "feito" : "actual"}>
+                                <span className="n">1</span>
+                                <div className="min-w-0 flex-1">
+                                    <span className="sig-eyebrow block mb-1.5">Estrada</span>
+                                    <div className="flex items-center gap-2">
+                                        <div className="sig-select flex items-center min-w-0 flex-1 !pr-3 cursor-default" style={{ backgroundImage: "none" }} title={sel?.name}>
+                                            <span className="truncate">{sel?.name}</span>
+                                        </div>
+                                        <button onClick={() => setTrocar(true)} className="shrink-0 h-[40px] px-3 rounded-[10px] text-[12px] font-semibold bg-white/10 hover:bg-white/15 text-white/85">
+                                            Trocar
+                                        </button>
                                     </div>
-                                </li>
-                            );
-                        })}
-                        {sel && loadingDates && (
-                            <li className="nota">
-                                <span className="w-3.5 h-3.5 rounded-full border-2 border-white/30 border-t-white animate-spin" /> A procurar mais datas…
+                                </div>
                             </li>
-                        )}
-                        {a && d && a.key === d.key && <li className="nota text-amber-300">Escolha duas datas diferentes.</li>}
-                    </ol>
-                    {!sel && (
-                        <div className="border-t border-white/5 pt-3">
+                            {[
+                                {
+                                    n: 2,
+                                    titulo: "1.ª monitorização · antes",
+                                    v: antes,
+                                    set: setAntes,
+                                },
+                                {
+                                    n: 3,
+                                    titulo: "2.ª monitorização · depois",
+                                    v: depois,
+                                    set: setDepois,
+                                },
+                            ].map((x) => {
+                                const bloqueado = !sel || (x.n === 3 && !a);
+                                return (
+                                    <li key={x.n} className={bloqueado ? "bloqueado" : passo > x.n ? "feito" : "actual"}>
+                                        <span className="n">{x.n}</span>
+                                        <div className="min-w-0 flex-1">
+                                            <span className="sig-eyebrow block mb-1.5">{x.titulo}</span>
+                                            {bloqueado ? (
+                                                <div className="sig-select flex items-center opacity-45 border-dashed cursor-not-allowed text-white/70 whitespace-nowrap overflow-hidden">
+                                                    {!sel ? "Depois do passo 1" : "Depois do passo 2"}
+                                                </div>
+                                            ) : (
+                                                imageSelect(x.v, x.set)
+                                            )}
+                                        </div>
+                                    </li>
+                                );
+                            })}
+                            {sel && loadingDates && (
+                                <li className="nota">
+                                    <span className="w-3.5 h-3.5 rounded-full border-2 border-white/30 border-t-white animate-spin" /> A procurar mais datas…
+                                </li>
+                            )}
+                            {a && d && a.key === d.key && <li className="nota text-amber-300">Escolha duas datas diferentes.</li>}
+                        </ol>
+                    )}
+                    {escolher && (
+                        <div className="pt-2">
                             <div className="px-5 pb-2 flex items-baseline justify-between">
                                 <span className="sig-eyebrow">Estradas</span>
                                 <span className="text-xs text-white/45 tabular-nums">{PROJECTS.length}</span>
@@ -587,8 +613,9 @@ export default function Analise() {
                                 {PROJECTS.map((p, i) => (
                                     <button
                                         key={p.id}
-                                        onClick={() => setSel(p)}
-                                        className="group w-full flex items-center gap-3 text-left px-3 py-2.5 rounded-xl transition-all hover:bg-white/5"
+                                        onClick={() => (setSel(p), setTrocar(false))}
+                                        className={`group w-full flex items-center gap-3 text-left px-3 py-2.5 rounded-xl transition-all hover:bg-white/5 ${p.id === sel?.id ? "bg-white/[0.07]" : ""}`}
+                                        aria-current={p.id === sel?.id || undefined}
                                         title={p.name}
                                     >
                                         <span className="w-7 h-7 shrink-0 rounded-lg text-[12px] font-bold flex items-center justify-center tabular-nums bg-white/5 text-white/50 group-hover:text-white/80">
@@ -609,7 +636,7 @@ export default function Analise() {
             </aside>
 
             {/* Mapa */}
-            <div ref={mapBox} className="relative flex-1 min-w-0">
+            <div ref={mapBox} className="relative flex-1 min-w-0 min-h-0">
                 <div ref={ref} className="absolute inset-0" />
 
                 <MapControls view={view} home={projExtent} className="top-5 left-5" />
@@ -630,9 +657,9 @@ export default function Analise() {
                     </>
                 )}
 
-                {/* Legenda (como na Visão Geral) */}
+                {/* Legenda (como na Visão Geral), no topo: em baixo ficam os cartões de data */}
                 {sel && (
-                    <div className="sig-glass sig-legenda absolute left-1/2 -translate-x-1/2 bottom-8 z-10 flex flex-wrap items-center justify-center gap-1 p-1.5">
+                    <div className="sig-glass sig-legenda sig-legenda-topo w-max absolute left-1/2 -translate-x-1/2 top-5 z-10 flex flex-wrap items-center justify-center gap-1 p-1.5">
                         {(classes.length ? classes : ["Traçado"]).map((c) => {
                             const rc = ROAD_CLASSES.find((r) => r.values.includes(c));
                             return (
@@ -659,7 +686,7 @@ export default function Analise() {
 
             {/* Detalhes do projecto */}
             {sel && rows.length > 0 && (
-                <aside className="sig-in w-[260px] xl:w-[300px] shrink-0 bg-[#161624] text-white overflow-y-auto sig-scroll hidden lg:block border-l border-white/5">
+                <aside className="sig-in w-[260px] xl:w-[300px] shrink-0 bg-[#161624] text-white overflow-y-auto sig-scroll hidden xl:block border-l border-white/5">
                     <div className="p-5 bg-gradient-to-b from-[#3b3a95]/35 to-transparent">
                         <div className="sig-eyebrow">Projecto</div>
                         <h3 className="text-[18px] font-bold leading-snug mt-1">{sel.name}</h3>

@@ -321,7 +321,9 @@ export default function VisaoGeral() {
         if (!view) return;
         const ajustar = () => {
             const vw = window.innerWidth;
-            if (vw < 768) return void (view.padding = { left: 0, right: 0, top: 0, bottom: 0 });
+            if (vw < 768) return void (view.padding = { left: 0, right: 0, top: 0, bottom: 60 });
+            // abaixo de 1024 px os indicadores passam a uma faixa no topo do mapa (ver platform.css)
+            if (vw < 1024) return void (view.padding = { left: 0, right: 0, top: 90, bottom: 60 });
             const clamp = (min: number, v: number, max: number) => Math.max(min, Math.min(v, max));
             const kpis = clamp(190, vw * 0.17, 260);
             view.padding = { left: 20, right: kpis + 30, top: 0, bottom: 60 };
@@ -427,9 +429,9 @@ export default function VisaoGeral() {
     const soEste = (k: StatusKey) => setStatusOff((s) => (s.size === STATUS_ORDER.length - 1 && !s.has(k) ? new Set() : new Set(STATUS_ORDER.filter((x) => x !== k))));
 
     return (
-        <div className="absolute inset-0 flex">
+        <div className="sig-pagina-doca absolute inset-0 flex">
             {/* Filtros: painel encostado à esquerda */}
-            <aside className="sig-doca sig-in hidden md:flex">
+            <aside className="sig-doca sig-in">
                 <div className="px-5 pt-5 pb-3 border-b border-white/5">
                     <div className="sig-eyebrow">Visão Geral</div>
                     <div className="flex items-center gap-2 mt-1">
@@ -566,9 +568,9 @@ export default function VisaoGeral() {
                 )}
             </aside>
 
-            <div className="relative flex-1 min-w-0">
+            <div className="relative flex-1 min-w-0 min-h-0">
                 <div ref={ref} className="absolute inset-0" />
-                <MapControls view={view} home={ANGOLA_EXTENT} className="top-5 left-5" />
+                <MapControls view={view} home={ANGOLA_EXTENT} className="top-5 left-5 sig-controlos-m1" />
 
                 {aberto && ancora && (
                     <div

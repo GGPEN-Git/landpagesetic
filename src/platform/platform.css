@@ -348,9 +348,6 @@ select.sig-input optgroup {
 .sig-kpi-total .n {
   font-size: clamp(20px, 3.6vh, 28px);
 }
-.sig-legenda {
-  max-width: calc(100% - clamp(190px, 17vw, 260px) - 60px);
-}
 .sig-legenda-faixa {
   right: 20px;
 }
@@ -740,4 +737,77 @@ select.sig-input optgroup {
 /* Alertas: painel Detecções e controlos do mapa ao lado */
 .sig-doca.sig-detecoes {
   width: clamp(300px, 24vw, 380px);
+}
+
+/* Cartões de data: nunca mais largos que metade do mapa (ecrãs estreitos) */
+.sig-swipe-label.sig-data {
+  max-width: calc(50% - 40px);
+  overflow: hidden;
+}
+.sig-swipe-label.sig-data > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sig-legenda-topo {
+  max-width: calc(100% - 150px);
+}
+
+/* ------------------------------------------------------------------ */
+/* Tablets e telemóveis (< 1024 px): o painel da esquerda passa para   */
+/* cima do mapa, e os indicadores da Visão Geral para uma faixa        */
+/* ------------------------------------------------------------------ */
+@media (max-width: 1023px) {
+  .sig-pagina-doca {
+    flex-direction: column;
+  }
+  .sig-pagina-doca > .sig-doca,
+  .sig-pagina-doca > .sig-doca.sig-detecoes {
+    width: 100%;
+    max-height: 40%;
+    border-right: 0;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .sig-pagina-doca > .sig-doca .sig-filtros-corpo {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  }
+  .sig-kpis {
+    left: 20px;
+    right: 20px !important;
+    bottom: auto !important;
+    width: auto;
+    flex-direction: row !important;
+    gap: 8px;
+  }
+  .sig-kpis > * {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .sig-kpis > .text-center:not(.sig-glass):not(.sig-kpi) {
+    display: none;
+  }
+  .sig-kpis .sig-kpi.sig-kpi-plain,
+  .sig-kpis .sig-kpi-total {
+    padding: 8px 6px;
+    max-height: none;
+  }
+  .sig-kpis .sig-kpi.sig-kpi-plain .n,
+  .sig-kpis .sig-kpi-total .n {
+    font-size: 22px;
+  }
+  .sig-kpis .sig-kpi.sig-kpi-plain .l,
+  .sig-kpis .sig-kpi-total .sig-eyebrow {
+    font-size: 10.5px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sig-legenda-faixa {
+    right: 20px !important;
+  }
+}
+@media (min-width: 768px) and (max-width: 1023px) {
+  .sig-controlos-m1 {
+    top: 110px !important;
+  }
 }
