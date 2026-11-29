@@ -36,10 +36,8 @@ export default function Landing() {
                             Join our network of conservationists, researchers, and community leaders working to protect Angola's coastline.
                         </p> */}
                         <div className="flex flex-col sm:flex-row gap-4 justify-center">
-                            <Button size="lg" variant="secondary">
-                                <a href={PLATFORM_URL}>
-                                    Acessar a Plataforma
-                                </a>
+                            <Button href={PLATFORM_URL} size="lg" variant="secondary">
+                                Acessar a Plataforma
                             </Button>
                             {/* <Button size="lg" variant="outline" className="border-white text-white hover:bg-white/10">
                                 Contact Our Team

@@ -79,10 +79,8 @@ export function Navbar() {
 
                 {/* Desktop: Login Button */}
                 <div className="hidden md:flex items-center">
-                    <Button variant={isScrolled ? "primary" : "secondary"} size="sm">
-                        <a href={PLATFORM_URL}>
-                            Login
-                        </a>
+                    <Button href={PLATFORM_URL} variant={isScrolled ? "primary" : "secondary"} size="sm">
+                        Login
                     </Button>
                 </div>
 
@@ -116,10 +114,8 @@ export function Navbar() {
                                 ))}
                             </div>
 
-                            <Button className="w-full mt-2">
-                                <a href={PLATFORM_URL}>
-                                    Aceder à Plataforma
-                                </a>
+                            <Button href={PLATFORM_URL} className="w-full mt-2">
+                                Aceder à Plataforma
                             </Button>
                         </div>
                     </motion.div>

@@ -52,19 +52,12 @@ export function Hero() {
 
                         {/* Botões */}
                         <div className="flex flex-col sm:flex-row gap-4">
-                            <Button size="lg" className="group bg-[#c4703d] hover:bg-[#a85c2e] border-none">
-                                <a
-                                    className="flex items-center"
-                                    href={PLATFORM_URL}
-                                >
-                                    Explorar
-                                    <ArrowRight className="ml-2 w-5 h-5 transition-transform group-hover:translate-x-1" />
-                                </a>
+                            <Button href={PLATFORM_URL} size="lg" className="group bg-[#c4703d] hover:bg-[#a85c2e] border-none">
+                                Explorar
+                                <ArrowRight className="ml-2 w-5 h-5 transition-transform group-hover:translate-x-1" />
                             </Button>
-                            <Button variant="outline" size="lg" className="border-[#c4703d]/60 text-white hover:bg-[#c4703d]/10">
-                                <a className="flex items-center" href="#usmore">
-                                    Saber Mais
-                                </a>
+                            <Button href="#usmore" variant="outline" size="lg" className="border-[#c4703d]/60 text-white hover:bg-[#c4703d]/10">
+                                Saber Mais
                             </Button>
                         </div>
                     </motion.div>
