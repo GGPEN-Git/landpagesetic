@@ -156,7 +156,12 @@
   cursor: pointer;
   transition: border-color 0.15s, background-color 0.15s;
 }
-.sig-select:hover {
+.sig-select:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  border-style: dashed;
+}
+.sig-select:hover:not(:disabled) {
   border-color: rgba(255, 255, 255, 0.25);
 }
 .sig-select:focus {

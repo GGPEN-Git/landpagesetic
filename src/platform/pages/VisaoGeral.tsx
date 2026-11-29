@@ -116,6 +116,12 @@ function deArcgis(a: Record<string, unknown>, g: __esri.Point): Projecto {
     };
 }
 
+/** Valor do filtro para projectos sem província/município preenchido. */
+const SEM_VALOR = "__sem__";
+const casa = (valor: string, filtro: string) => !filtro || (filtro === SEM_VALOR ? !valor : valor === filtro);
+/** Nome de província/município sem espaços repetidos ("Lunda  Norte" = "Lunda Norte"). */
+const nomeLocal = (v: unknown) => clean(v).replace(/\s+/g, " ");
+
 export default function VisaoGeral() {
     const { ref, view } = useMapView({ popupDock: false });
     const [todos, setTodos] = useState<Ponto[]>([]);
@@ -146,12 +152,12 @@ export default function VisaoGeral() {
             if (arc.status === "fulfilled") {
                 for (const f of arc.value.features) {
                     const p = deArcgis(f.attributes, f.geometry as __esri.Point);
-                    lista.push({ id: p.id, provincia: clean(p.provincia), municipio: clean(p.municipio), projecto: p.nome, status: p.estado, geometry: f.geometry as __esri.Point, dados: p });
+                    lista.push({ id: p.id, provincia: nomeLocal(p.provincia), municipio: nomeLocal(p.municipio), projecto: p.nome, status: p.estado, geometry: f.geometry as __esri.Point, dados: p });
                 }
             } else erros.push("serviço de pontos monitorados indisponível");
             if (bd.status === "fulfilled") {
                 for (const p of bd.value)
-                    lista.push({ id: p.id, provincia: clean(p.provincia), municipio: clean(p.municipio), projecto: p.nome, status: p.estado, geometry: new Point({ longitude: p.lon, latitude: p.lat }), dados: p });
+                    lista.push({ id: p.id, provincia: nomeLocal(p.provincia), municipio: nomeLocal(p.municipio), projecto: p.nome, status: p.estado, geometry: new Point({ longitude: p.lon, latitude: p.lat }), dados: p });
             } else erros.push("projectos cadastrados indisponíveis");
             // em caso de falha mantém os dados anteriores dessa origem
             setTodos((ant) =>
@@ -211,18 +217,15 @@ export default function VisaoGeral() {
             .catch(() => undefined);
     }, [view]);
 
-    const provincias = useMemo(() => [...new Set(todos.map((p) => p.provincia).filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt")), [todos]);
-    const municipios = useMemo(
-        () =>
-            [...new Set(todos.filter((p) => !prov || p.provincia === prov).map((p) => p.municipio).filter(Boolean))].sort((a, b) =>
-                a.localeCompare(b, "pt")
-            ),
-        [todos, prov]
-    );
-    const filtradosSemEstado = useMemo(
-        () => todos.filter((p) => (!prov || p.provincia === prov) && (!mun || p.municipio === mun)),
-        [todos, prov, mun]
-    );
+    // Lista de opções; se houver projectos sem o campo preenchido, junta "Sem … indicado" no fim
+    // (senão, com os filtros em cascata, esses projectos ficariam inalcançáveis).
+    const opcoes = (valores: string[]) => {
+        const v = [...new Set(valores.filter(Boolean))].sort((a, b) => a.localeCompare(b, "pt"));
+        return valores.some((x) => !x) ? [...v, SEM_VALOR] : v;
+    };
+    const provincias = useMemo(() => opcoes(todos.map((p) => p.provincia)), [todos]);
+    const municipios = useMemo(() => opcoes(todos.filter((p) => casa(p.provincia, prov)).map((p) => p.municipio)), [todos, prov]);
+    const filtradosSemEstado = useMemo(() => todos.filter((p) => casa(p.provincia, prov) && casa(p.municipio, mun)), [todos, prov, mun]);
     const projectos = useMemo(
         () => [...new Set(filtradosSemEstado.map((p) => p.projecto))].sort((a, b) => a.localeCompare(b, "pt")),
         [filtradosSemEstado]
@@ -321,7 +324,7 @@ export default function VisaoGeral() {
                         <SlidersHorizontal className="w-4 h-4 text-[#f0a873] shrink-0" />
                         <span className="text-sm font-semibold">Filtros</span>
                         {!filtrosAbertos && (prov || mun || proj) && (
-                            <span className="truncate text-[11px] text-white/60">· {[prov, mun, proj].filter(Boolean).join(" › ")}</span>
+                            <span className="truncate text-[11px] text-white/60">· {[prov, mun, proj].filter(Boolean).map((x) => (x === SEM_VALOR ? "sem indicação" : x)).join(" › ")}</span>
                         )}
                         <ChevronDown className={`w-4 h-4 ml-auto shrink-0 text-white/60 transition-transform ${filtrosAbertos ? "rotate-180" : ""}`} />
                     </button>
@@ -341,18 +344,19 @@ export default function VisaoGeral() {
                     )}
                 </div>
                 <div className={`sig-filtros-corpo flex flex-col overflow-y-auto sig-scroll ${filtrosAbertos ? "" : "hidden"}`}>
+                    {/* Em cascata: o município só fica disponível depois da província, e o projecto depois do município */}
                     {[
-                        { label: "Província", value: prov, set: (v: string) => (setProv(v), setMun(""), setProj("")), opts: provincias },
-                        { label: "Município", value: mun, set: (v: string) => (setMun(v), setProj("")), opts: municipios },
-                        { label: "Projecto", value: proj, set: setProj, opts: projectos },
+                        { label: "Província", value: prov, set: (v: string) => (setProv(v), setMun(""), setProj("")), opts: provincias, bloqueado: "" },
+                        { label: "Município", value: mun, set: (v: string) => (setMun(v), setProj("")), opts: municipios, bloqueado: prov ? "" : "Seleccione primeiro a província" },
+                        { label: "Projecto", value: proj, set: setProj, opts: projectos, bloqueado: mun ? "" : "Seleccione primeiro o município" },
                     ].map((f) => (
-                        <label key={f.label} className="block">
-                            <span className="sig-eyebrow block mb-1.5">{f.label}</span>
-                            <select className="sig-select" value={f.value} onChange={(e) => f.set(e.target.value)}>
-                                <option value="">Todos</option>
+                        <label key={f.label} className={`block ${f.bloqueado ? "cursor-not-allowed" : ""}`} title={f.bloqueado || undefined}>
+                            <span className={`sig-eyebrow block mb-1.5 ${f.bloqueado ? "opacity-50" : ""}`}>{f.label}</span>
+                            <select className="sig-select" value={f.value} onChange={(e) => f.set(e.target.value)} disabled={!!f.bloqueado}>
+                                <option value="">{f.bloqueado || "Todos"}</option>
                                 {f.opts.map((o) => (
                                     <option key={o} value={o}>
-                                        {o.length > 70 ? o.slice(0, 70) + "…" : o}
+                                        {o === SEM_VALOR ? (f.label === "Província" ? "Sem província indicada" : "Sem município indicado") : o.length > 70 ? o.slice(0, 70) + "…" : o}
                                     </option>
                                 ))}
                             </select>
