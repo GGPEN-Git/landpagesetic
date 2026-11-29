@@ -64,7 +64,8 @@ export default function Analise() {
     const [center, setCenter] = useState<{ lon: number; lat: number } | null>(null);
     const [projExtent, setProjExtent] = useState<__esri.Extent | null>(null);
     const [panel, setPanel] = useState(true);
-    const [panelMin, setPanelMin] = useState(false);
+    // em ecrãs baixos o painel Análise começa minimizado, para não tapar o mapa
+    const [panelMin, setPanelMin] = useState(() => window.innerHeight < 800);
     const [swipeOn, setSwipeOn] = useState(true);
     const [options, setOptions] = useState<ImageOption[]>([]);
     const [allWb, setAllWb] = useState<WaybackRelease[]>([]);
@@ -453,7 +454,7 @@ export default function Analise() {
     return (
         <div className="absolute inset-0 flex">
             {/* Lista de projectos */}
-            <aside className={`relative bg-[#161624] text-white transition-all duration-300 shrink-0 border-r border-white/5 ${listOpen ? "w-[340px] xl:w-[460px]" : "w-0"}`}>
+            <aside className={`relative bg-[#161624] text-white transition-all duration-300 shrink-0 border-r border-white/5 ${listOpen ? "w-[300px] xl:w-[340px] 2xl:w-[440px]" : "w-0"}`}>
                 <div className={`h-full flex flex-col ${listOpen ? "" : "hidden"}`}>
                     <div className="px-5 pt-5 pb-3">
                         <div className="sig-eyebrow">Análise de Mudanças</div>
@@ -472,6 +473,8 @@ export default function Analise() {
                                     onClick={() => {
                                         setSel(p);
                                         setPanel(true);
+                                        // em ecrãs pequenos recolhe a lista para dar espaço ao mapa (reabre-se pela seta)
+                                        if (window.innerWidth < 1440) setListOpen(false);
                                     }}
                                     className={`group w-full flex items-center gap-3 text-left px-3 py-2.5 rounded-xl transition-all ${
                                         on ? "bg-gradient-to-r from-[#3b3a95]/70 to-[#3b3a95]/20 ring-1 ring-white/10 shadow-lg" : "hover:bg-white/5"
@@ -666,7 +669,7 @@ export default function Analise() {
 
             {/* Detalhes do projecto */}
             {sel && rows.length > 0 && (
-                <aside className="sig-in w-[300px] shrink-0 bg-[#161624] text-white overflow-y-auto sig-scroll hidden lg:block border-l border-white/5">
+                <aside className="sig-in w-[260px] xl:w-[300px] shrink-0 bg-[#161624] text-white overflow-y-auto sig-scroll hidden lg:block border-l border-white/5">
                     <div className="p-5 bg-gradient-to-b from-[#3b3a95]/35 to-transparent">
                         <div className="sig-eyebrow">Projecto</div>
                         <h3 className="text-[18px] font-bold leading-snug mt-1">{sel.name}</h3>

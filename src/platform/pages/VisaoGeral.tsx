@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { RefreshCw, SlidersHorizontal, X } from "lucide-react";
+import { ChevronDown, RefreshCw, SlidersHorizontal, X } from "lucide-react";
 import FeatureLayer from "@arcgis/core/layers/FeatureLayer";
 import GraphicsLayer from "@arcgis/core/layers/GraphicsLayer";
 import Graphic from "@arcgis/core/Graphic";
@@ -255,10 +255,25 @@ export default function VisaoGeral() {
         );
     }, [filtrados, view]);
 
-    // O mapa centra-se na área livre entre o painel de filtros (esq.) e os indicadores (dir.)
+    // O mapa centra-se na área livre entre o painel de filtros (esq.) e os indicadores (dir.).
+    // As larguras dos painéis seguem as mesmas fórmulas do CSS (.sig-filtros / .sig-kpis).
     useEffect(() => {
-        if (view && window.innerWidth >= 768) view.padding = { left: 330, right: 290, top: 0, bottom: 50 };
+        if (!view) return;
+        const ajustar = () => {
+            const vw = window.innerWidth;
+            if (vw < 768) return void (view.padding = { left: 0, right: 0, top: 0, bottom: 0 });
+            const clamp = (min: number, v: number, max: number) => Math.max(min, Math.min(v, max));
+            const filtros = clamp(240, vw * 0.2, 300);
+            const kpis = clamp(190, vw * 0.17, 260);
+            view.padding = { left: filtros + 30, right: kpis + 30, top: 0, bottom: 60 };
+        };
+        ajustar();
+        window.addEventListener("resize", ajustar);
+        return () => window.removeEventListener("resize", ajustar);
     }, [view]);
+
+    // Em ecrãs pequenos o painel de filtros começa recolhido
+    const [filtrosAbertos, setFiltrosAbertos] = useState(() => window.innerHeight >= 760 && window.innerWidth >= 1280);
 
     // Zoom ao filtro
     useEffect(() => {
@@ -292,13 +307,24 @@ export default function VisaoGeral() {
     return (
         <div className="absolute inset-0">
             <div ref={ref} className="absolute inset-0" />
-            <MapControls view={view} home={ANGOLA_EXTENT} className="top-5 left-5 md:left-[340px]" />
+            <MapControls view={view} home={ANGOLA_EXTENT} className="top-5 left-5 sig-apos-filtros" />
 
             {/* Filtros (painel esquerdo) */}
-            <div className="sig-glass sig-in absolute top-5 left-5 z-10 w-[300px] hidden md:flex flex-col overflow-hidden">
-                <div className="sig-glass-head flex items-center gap-2 px-4 py-3">
-                    <SlidersHorizontal className="w-4 h-4 text-[#f0a873]" />
-                    <span className="text-sm font-semibold flex-1">Filtros</span>
+            <div className="sig-glass sig-in sig-filtros absolute top-5 left-5 z-10 hidden md:flex flex-col overflow-hidden max-h-[calc(100%-120px)]">
+                <div className={`sig-glass-head flex items-center gap-2 px-4 py-3 ${filtrosAbertos ? "" : "!border-b-0"}`}>
+                    <button
+                        onClick={() => setFiltrosAbertos((o) => !o)}
+                        className="flex items-center gap-2 flex-1 min-w-0 text-left"
+                        title={filtrosAbertos ? "Recolher filtros" : "Mostrar filtros"}
+                        aria-expanded={filtrosAbertos}
+                    >
+                        <SlidersHorizontal className="w-4 h-4 text-[#f0a873] shrink-0" />
+                        <span className="text-sm font-semibold">Filtros</span>
+                        {!filtrosAbertos && (prov || mun || proj) && (
+                            <span className="truncate text-[11px] text-white/60">· {[prov, mun, proj].filter(Boolean).join(" › ")}</span>
+                        )}
+                        <ChevronDown className={`w-4 h-4 ml-auto shrink-0 text-white/60 transition-transform ${filtrosAbertos ? "rotate-180" : ""}`} />
+                    </button>
                     {(prov || mun || proj || statusOff.size > 0) && (
                         <button
                             onClick={() => {
@@ -314,7 +340,7 @@ export default function VisaoGeral() {
                         </button>
                     )}
                 </div>
-                <div className="flex flex-col gap-3 p-4">
+                <div className={`sig-filtros-corpo flex flex-col overflow-y-auto sig-scroll ${filtrosAbertos ? "" : "hidden"}`}>
                     {[
                         { label: "Província", value: prov, set: (v: string) => (setProv(v), setMun(""), setProj("")), opts: provincias },
                         { label: "Município", value: mun, set: (v: string) => (setMun(v), setProj("")), opts: municipios },
@@ -333,7 +359,7 @@ export default function VisaoGeral() {
                         </label>
                     ))}
                 </div>
-                {actualizado && (
+                {actualizado && filtrosAbertos && (
                     <button
                         onClick={() => carregarRef.current()}
                         title="Os pontos são lidos directamente da fonte de dados. Clique para actualizar agora."
@@ -346,10 +372,10 @@ export default function VisaoGeral() {
             </div>
 
             {/* KPIs */}
-            <div className="absolute right-5 top-5 bottom-5 z-10 w-[260px] hidden md:flex flex-col gap-3">
-                <div className="sig-glass px-4 py-3 text-center">
+            <div className="sig-kpis absolute right-5 top-5 bottom-5 z-10 hidden md:flex flex-col">
+                <div className="sig-glass sig-kpi-total shrink-0 text-center">
                     <div className="sig-eyebrow">Projectos monitorados</div>
-                    <div className="text-[28px] font-extrabold leading-tight tabular-nums">{total}</div>
+                    <div className="n font-extrabold leading-tight tabular-nums">{total}</div>
                 </div>
                 {STATUS_ORDER.filter((k) => k !== "OUTRO").map((k, i) => {
                     const off = statusOff.has(k);
@@ -358,21 +384,21 @@ export default function VisaoGeral() {
                             key={k}
                             onClick={() => soEste(k)}
                             title="Clique para mostrar só este estado (clique de novo para mostrar todos)"
-                            className={`sig-kpi sig-kpi-plain sig-in flex-1 min-h-[78px] max-h-[128px] flex flex-col items-center justify-center gap-2 text-center ${off ? "opacity-40 saturate-50" : ""}`}
+                            className={`sig-kpi sig-kpi-plain sig-in flex-1 min-h-0 max-h-[128px] flex flex-col items-center justify-center text-center ${off ? "opacity-40 saturate-50" : ""}`}
                             style={{ ["--kpi" as string]: STATUS[k].color, animationDelay: `${i * 50}ms` }}
                         >
-                            <div className="text-[13px] font-semibold text-white/85">{STATUS[k].label}</div>
-                            <div className="text-[clamp(30px,5vh,46px)] font-extrabold leading-none tabular-nums tracking-tight">{contagem[k]}</div>
+                            <div className="l font-semibold text-white/85 truncate max-w-full">{STATUS[k].label}</div>
+                            <div className="n font-extrabold leading-none tabular-nums tracking-tight">{contagem[k]}</div>
                         </button>
                     );
                 })}
                 {contagem.OUTRO > 0 && (
-                    <div className="text-white/70 text-[11px] text-center">+ {contagem.OUTRO} sem estado definido (Outro)</div>
+                    <div className="shrink-0 text-white/70 text-[11px] text-center">+ {contagem.OUTRO} sem estado definido (Outro)</div>
                 )}
             </div>
 
             {/* Legenda */}
-            <div className="sig-glass absolute left-5 bottom-8 z-10 flex flex-wrap items-center gap-1 p-1.5 max-w-[calc(100%-320px)]">
+            <div className="sig-glass sig-legenda absolute left-5 bottom-8 z-10 flex flex-wrap items-center gap-1 p-1.5">
                 {STATUS_ORDER.map((k) => (
                     <button
                         key={k}
