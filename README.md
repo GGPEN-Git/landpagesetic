@@ -21,7 +21,7 @@ npm install
 npm run setup      # instala a API, arranca o PostGIS, cria o esquema e a configuração inicial
 ```
 O `setup` mostra **uma vez** a palavra-passe temporária do utilizador `admin` (é obrigatório mudá-la no 1.º login).
-Se a perder: `npm --prefix server run criar-admin -- admin "Suporte Aplicações"`.
+Se a perder: `npm --prefix server run criar-admin -- admin "Administrador"`.
 
 ## Correr
 ```bash

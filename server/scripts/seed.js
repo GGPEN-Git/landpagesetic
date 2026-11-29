@@ -62,7 +62,7 @@ async function admin() {
     const { rows } = await q("SELECT count(*)::int AS n FROM utilizadores WHERE papel = 'admin'");
     if (rows[0].n > 0) return console.log("→ administrador já existe (não alterado).");
     const username = process.env.ADMIN_USER || "admin";
-    const nome = process.env.ADMIN_NOME || "Suporte Aplicações";
+    const nome = process.env.ADMIN_NOME || "Administrador";
     const password = process.env.ADMIN_PASSWORD || crypto.randomBytes(12).toString("base64url") + "7";
     await q(
         `INSERT INTO utilizadores (username, nome, papel, password_hash, mudar_password) VALUES ($1,$2,'admin',$3,true)`,

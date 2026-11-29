@@ -1,10 +1,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, ChevronsUp, ChevronsDown, X, Layers, Ruler, ArrowLeftRight, Crosshair, CalendarDays, Info, FileText } from "lucide-react";
+import { FileText } from "lucide-react";
 import Swipe from "@arcgis/core/widgets/Swipe";
 import type ImageryTileLayer from "@arcgis/core/layers/ImageryTileLayer";
 import GraphicsLayer from "@arcgis/core/layers/GraphicsLayer";
 import Graphic from "@arcgis/core/Graphic";
-import DistanceMeasurement2D from "@arcgis/core/widgets/DistanceMeasurement2D";
 import * as reactiveUtils from "@arcgis/core/core/reactiveUtils";
 import type FeatureLayer from "@arcgis/core/layers/FeatureLayer";
 import { ATTR_LABELS, ImageSource, ROAD_CLASSES, RoadProject, STATUS, normalizeStatus } from "../config";
@@ -34,7 +33,12 @@ function buildRows(a: Record<string, unknown>, extra: Record<string, string> = {
             value = fmtNumber(value) + unit;
         }
         const v = clean(value);
-        if (v) rows.push({ label, value: v, link: label === "Relatório" && /^https?:/.test(v) });
+        if (v)
+            rows.push({
+                label,
+                value: v,
+                link: label === "Relatório" && /^https?:/.test(v),
+            });
     }
     if (extra.Comprimento && !rows.some((r) => r.label === "Comprimento")) rows.push({ label: "Comprimento", value: extra.Comprimento });
     return rows;
@@ -51,46 +55,39 @@ export default function Analise() {
     useEffect(() => {
         Promise.all([getEstradas(), getImagens()])
             .then(([es, ims]) => {
-                const ps = es.map((e) => ({ id: e.id, name: e.nome, layers: e.camadas, images: e.imagens, extra: e.extra }));
+                const ps = es.map((e) => ({
+                    id: e.id,
+                    name: e.nome,
+                    layers: e.camadas,
+                    images: e.imagens,
+                    extra: e.extra,
+                }));
                 setImages(ims);
                 setProjects(ps);
-                setSel((s) => s ?? ps[0] ?? null);
             })
             .catch((e) => setCatErro(e.message));
     }, []);
-    const [listOpen, setListOpen] = useState(true);
     const [rows, setRows] = useState<Row[]>([]);
     const [classes, setClasses] = useState<string[]>([]);
     const [center, setCenter] = useState<{ lon: number; lat: number } | null>(null);
     const [projExtent, setProjExtent] = useState<__esri.Extent | null>(null);
-    const [panel, setPanel] = useState(true);
-    // em ecrãs baixos o painel Análise começa minimizado, para não tapar o mapa
-    const [panelMin, setPanelMin] = useState(() => window.innerHeight < 800);
-    const [swipeOn, setSwipeOn] = useState(true);
+    // o painel Análise está sempre presente; só pode ser minimizado
+    const swipeOn = true;
     const [options, setOptions] = useState<ImageOption[]>([]);
     const [allWb, setAllWb] = useState<WaybackRelease[]>([]);
     const [antes, setAntes] = useState("");
     const [depois, setDepois] = useState("");
     const [pos, setPos] = useState(50);
-    const [showVector, setShowVector] = useState(true);
+    const showVector = true;
     const [loadingDates, setLoadingDates] = useState(false);
-    const [measure, setMeasure] = useState(false);
-    const [coords, setCoords] = useState("");
     const roadLayers = useRef<FeatureLayer[]>([]);
     const imageLayers = useRef<__esri.Layer[]>([]);
     const swipeRef = useRef<Swipe | null>(null);
     const footprints = useRef<GraphicsLayer | null>(null);
-    const measureRef = useRef<DistanceMeasurement2D | null>(null);
+    const semImagem = useRef<GraphicsLayer | null>(null);
 
-    // Coordenadas do cursor
     useEffect(() => {
-        if (!view) return;
-        const h = view.on("pointer-move", (e: { x: number; y: number }) => {
-            const p = view.toMap({ x: e.x, y: e.y });
-            if (p?.longitude != null) setCoords(`${p.longitude.toFixed(3).replace(".", ",")} ${p.latitude!.toFixed(3).replace(".", ",")} Graus`);
-        });
-        view.ui.padding = { top: 15, right: 70, bottom: 15, left: 15 };
-        return () => h.remove();
+        if (view) view.ui.padding = { top: 15, right: 70, bottom: 15, left: 15 };
     }, [view]);
 
     // Selecção de projecto: camadas vectoriais, atributos, extensão
@@ -108,19 +105,41 @@ export default function Analise() {
                 const layers = await Promise.all(sel.layers.map((u, i) => createRoadLayer(u, i === 0 ? sel.name : `${sel.name} (${i + 1})`)));
                 if (cancel) return;
                 // a camada de atributos (1.ª) fica por cima
-                layers.slice().reverse().forEach((l) => view.map!.add(l));
+                layers
+                    .slice()
+                    .reverse()
+                    .forEach((l) => view.map!.add(l));
                 layers.forEach((l) => (l.visible = showVector));
                 roadLayers.current = layers;
-                const [first] = await layers[0].queryFeatures({ where: "1=1", outFields: ["*"], returnGeometry: false, num: 1 }).then((r) => r.features);
+                const [first] = await layers[0]
+                    .queryFeatures({
+                        where: "1=1",
+                        outFields: ["*"],
+                        returnGeometry: false,
+                        num: 1,
+                    })
+                    .then((r) => r.features);
                 if (!cancel) setRows(buildRows(first?.attributes ?? {}, sel.extra));
                 const cls = new Set<string>();
                 for (const l of layers) {
                     if (!l.fields.some((f) => f.name === "Class_name")) continue;
-                    const r = await l.queryFeatures({ where: "1=1", outFields: ["Class_name"], returnDistinctValues: true, returnGeometry: false });
+                    const r = await l.queryFeatures({
+                        where: "1=1",
+                        outFields: ["Class_name"],
+                        returnDistinctValues: true,
+                        returnGeometry: false,
+                    });
                     r.features.forEach((f) => clean(f.attributes.Class_name) && cls.add(clean(f.attributes.Class_name)));
                 }
                 if (!cancel) setClasses([...cls]);
-                const exts = await Promise.all(layers.map((l) => l.queryExtent({ where: "1=1", outSpatialReference: { wkid: 4326 } })));
+                const exts = await Promise.all(
+                    layers.map((l) =>
+                        l.queryExtent({
+                            where: "1=1",
+                            outSpatialReference: { wkid: 4326 },
+                        }),
+                    ),
+                );
                 let ext = exts[0].extent;
                 exts.slice(1).forEach((e) => e.extent && (ext = ext ? ext.union(e.extent) : e.extent));
                 if (cancel || !ext) return;
@@ -129,7 +148,13 @@ export default function Analise() {
                 // com imagens GGPEN, o enquadramento é feito sobre a área das imagens (efeito abaixo)
                 if (!sel.images?.length) view.goTo(ext.clone().expand(1.25)).catch(() => undefined);
             } catch {
-                if (!cancel) setRows([{ label: "Aviso", value: "Não foi possível carregar a camada deste projecto." }]);
+                if (!cancel)
+                    setRows([
+                        {
+                            label: "Aviso",
+                            value: "Não foi possível carregar a camada deste projecto.",
+                        },
+                    ]);
             }
         })();
         return () => {
@@ -137,8 +162,6 @@ export default function Analise() {
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [view, sel]);
-
-    useEffect(() => roadLayers.current.forEach((l) => (l.visible = showVector)), [showVector]);
 
     // Datas disponíveis (imagens do projecto + versões distintas do Esri Wayback neste local)
     useEffect(() => {
@@ -164,7 +187,14 @@ export default function Analise() {
                 const byYear = new Map<string, WaybackRelease>();
                 rels.forEach((r) => !byYear.has(r.date.slice(0, 4)) && byYear.set(r.date.slice(0, 4), r));
                 const sample = [...new Set([...rels.slice(0, 4), ...byYear.values()])];
-                const caps = await Promise.all(sample.map((r) => getWaybackCapture(r, center.lon, center.lat).then((c) => ({ r, c }))));
+                const caps = await Promise.all(
+                    sample.map((r) =>
+                        getWaybackCapture(r, center.lon, center.lat).then((c) => ({
+                            r,
+                            c,
+                        })),
+                    ),
+                );
                 if (cancel) return;
                 const seen = new Map<string, ImageOption>();
                 caps.forEach(({ r, c }) => {
@@ -206,7 +236,15 @@ export default function Analise() {
         if (o) return o;
         if (key.startsWith("wb:")) {
             const r = allWb.find((x) => `wb:${x.num}` === key);
-            if (r) return { key, kind: "wb", label: "Histórico de satélite", date: null, release: r.date, wb: r };
+            if (r)
+                return {
+                    key,
+                    kind: "wb",
+                    label: "Histórico de satélite",
+                    date: null,
+                    release: r.date,
+                    wb: r,
+                };
         }
         return null;
     };
@@ -222,10 +260,20 @@ export default function Analise() {
                 setOptions((prev) =>
                     prev.some((o) => o.key === k)
                         ? prev
-                        : [...prev, { key: k, kind: "wb" as const, label: "Histórico de satélite", date: c?.date ?? null, release: r.date, source: c?.source, resolution: c?.resolution, wb: r }].sort(
-                              (a, b) => (a.date ?? "").localeCompare(b.date ?? "")
-                          )
-                )
+                        : [
+                              ...prev,
+                              {
+                                  key: k,
+                                  kind: "wb" as const,
+                                  label: "Histórico de satélite",
+                                  date: c?.date ?? null,
+                                  release: r.date,
+                                  source: c?.source,
+                                  resolution: c?.resolution,
+                                  wb: r,
+                              },
+                          ].sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "")),
+                ),
             );
         });
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -249,12 +297,19 @@ export default function Analise() {
             const layers = la === ld ? [la] : [la, ld];
             view.map!.addMany(layers, 0);
             imageLayers.current = layers;
-            const sw = new Swipe({ view, leadingLayers: [la], trailingLayers: la === ld ? [] : [ld], position: pos, direction: "horizontal" });
+            if (semImagem.current) view.map!.reorder(semImagem.current, 0);
+            const sw = new Swipe({
+                view,
+                leadingLayers: [la],
+                trailingLayers: la === ld ? [] : [ld],
+                position: pos,
+                direction: "horizontal",
+            });
             view.ui.add(sw);
             swipeRef.current = sw;
             const h = reactiveUtils.watch(
                 () => sw.position,
-                (p) => setPos(p)
+                (p) => setPos(p),
             );
             return () => h.remove();
         } else if (ld || la) {
@@ -262,17 +317,24 @@ export default function Analise() {
             view.map!.add(l, 0);
             imageLayers.current = [l];
         }
+        if (semImagem.current) view.map!.reorder(semImagem.current, 0);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [view, swipeOn, antes, depois, allWb.length]);
 
     // Máscara de "sem dados" das imagens GGPEN conforme a escala (ver ajustarMascara)
     useEffect(() => {
         if (!view) return;
-        const aplicar = () => imageLayers.current.forEach((l) => l.load().then(() => ajustarMascara(l, view.scale)).catch(() => undefined));
+        const aplicar = () =>
+            imageLayers.current.forEach((l) =>
+                l
+                    .load()
+                    .then(() => ajustarMascara(l, view.scale))
+                    .catch(() => undefined),
+            );
         aplicar();
         const h = reactiveUtils.watch(
             () => view.stationary && view.scale,
-            (s) => s && aplicar()
+            (s) => s && aplicar(),
         );
         return () => h.remove();
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -282,9 +344,20 @@ export default function Analise() {
     useEffect(() => {
         if (!view) return;
         if (!footprints.current) {
-            footprints.current = new GraphicsLayer({ title: "Limites das imagens do projecto", listMode: "hide" });
+            footprints.current = new GraphicsLayer({
+                title: "Limites das imagens do projecto",
+                listMode: "hide",
+            });
             view.map!.add(footprints.current);
         }
+        // Fundo escuro dentro dos limites das imagens, por baixo delas: onde uma imagem não tem
+        // fotografia (margem transparente) vê-se "sem imagem" e não o mapa de fundo actual da Esri.
+        if (!semImagem.current) {
+            semImagem.current = new GraphicsLayer({ title: "Sem imagem", listMode: "hide" });
+            view.map!.add(semImagem.current, 0);
+        }
+        const fundo = semImagem.current;
+        fundo.removeAll();
         const fp = footprints.current;
         fp.removeAll();
         const imgs = [optionByKey(antes), optionByKey(depois)].filter((o): o is ImageOption => o?.kind === "img").map((o) => layerFor(o) as ImageryTileLayer);
@@ -299,10 +372,27 @@ export default function Analise() {
                     fp.add(
                         new Graphic({
                             geometry: e,
-                            symbol: { type: "simple-fill", color: [0, 0, 0, 0], outline: { color: [240, 168, 115, 0.95], width: 2, style: "dash" } } as __esri.SimpleFillSymbolProperties,
-                        })
-                    )
+                            symbol: {
+                                type: "simple-fill",
+                                color: [0, 0, 0, 0],
+                                outline: {
+                                    color: [240, 168, 115, 0.95],
+                                    width: 2,
+                                    style: "dash",
+                                },
+                            } as __esri.SimpleFillSymbolProperties,
+                        }),
+                    ),
                 );
+                exts.forEach((e) =>
+                    fundo.add(
+                        new Graphic({
+                            geometry: e,
+                            symbol: { type: "simple-fill", color: [22, 22, 36, 0.92], outline: { width: 0 } } as __esri.SimpleFillSymbolProperties,
+                        }),
+                    ),
+                );
+                view.map!.reorder(fundo, 0);
                 view.map!.reorder(fp, view.map!.layers.length - 1);
                 if (!exts.length) return;
                 // área comum às duas imagens (onde a comparação faz sentido); senão a união
@@ -321,29 +411,18 @@ export default function Analise() {
         () => () => {
             swipeRef.current?.destroy();
         },
-        []
+        [],
     );
-
-    // Medição
-    useEffect(() => {
-        if (!view) return;
-        if (measure) {
-            const m = new DistanceMeasurement2D({ view, unit: "metric" });
-            view.ui.add(m, "top-right");
-            measureRef.current = m;
-            m.viewModel.start();
-        } else if (measureRef.current) {
-            view.ui.remove(measureRef.current);
-            measureRef.current.destroy();
-            measureRef.current = null;
-        }
-    }, [measure, view]);
 
     const a = optionByKey(antes);
     const d = optionByKey(depois);
     const describe = (o: ImageOption | null) => {
         if (!o) return { date: "—", sub: "" };
-        if (o.kind === "img") return { date: fmtDateISO(o.date!), sub: `${o.label} · Imagem do projecto` };
+        if (o.kind === "img")
+            return {
+                date: fmtDateISO(o.date!),
+                sub: `${o.label} · Imagem do projecto`,
+            };
         return {
             date: o.date ? fmtDateISO(o.date) : `versão ${fmtDateISO(o.release!)}`,
             sub: `Histórico de satélite${o.source ? ` · ${o.source}` : ""}${o.resolution ? ` · ${String(o.resolution).replace(".", ",")} m` : ""}`,
@@ -352,10 +431,7 @@ export default function Analise() {
     const da = describe(a);
     const dd = describe(d);
 
-    const optionLabel = (o: ImageOption) =>
-        o.kind === "img"
-            ? `${o.label} ${fmtDateISO(o.date!)}`
-            : `Histórico — captura ${o.date ? fmtDateISO(o.date) : "?"}${o.source ? ` (${o.source})` : ""}`;
+    const optionLabel = (o: ImageOption) => (o.kind === "img" ? `${fmtDateISO(o.date!)} · ${o.label}` : `${o.date ? fmtDateISO(o.date) : "?"} · Histórico${o.source ? ` (${o.source})` : ""}`);
 
     const wbGroups = useMemo(() => {
         const g = new Map<string, WaybackRelease[]>();
@@ -368,7 +444,7 @@ export default function Analise() {
     }, [allWb]);
 
     const imageSelect = (value: string, onChange: (v: string) => void) => (
-        <select className="sig-input" value={value} onChange={(e) => onChange(e.target.value)}>
+        <select className="sig-select" value={value} onChange={(e) => onChange(e.target.value)}>
             <option value="">— Seleccionar —</option>
             {options.some((o) => o.kind === "img") && (
                 <optgroup label="Imagens do projecto">
@@ -406,20 +482,19 @@ export default function Analise() {
 
     const swipeVisible = swipeOn && a && d;
 
-    // As etiquetas de data acompanham o divisor, mas ficam sempre dentro da área livre do mapa
-    // (sem tapar os botões de zoom à esquerda nem os de camadas/medição à direita).
+    // Cartões de data fixos: "Antes" sempre à esquerda e "Depois" sempre à direita (não acompanham o divisor).
+    // Se o divisor passar por cima de um cartão, este fica transparente para não tapar a comparação.
     const mapBox = useRef<HTMLDivElement>(null);
     const labA = useRef<HTMLDivElement>(null);
     const labD = useRef<HTMLDivElement>(null);
-    const [dims, setDims] = useState({ w: 0, a: 0, d: 0, h: 0 });
+    const [dims, setDims] = useState({ w: 0, a: 0, d: 0 });
     useLayoutEffect(() => {
         const n = {
             w: mapBox.current?.clientWidth ?? 0,
             a: labA.current?.offsetWidth ?? 0,
             d: labD.current?.offsetWidth ?? 0,
-            h: Math.max(labA.current?.offsetHeight ?? 0, labD.current?.offsetHeight ?? 0),
         };
-        if (n.w !== dims.w || n.a !== dims.a || n.d !== dims.d || n.h !== dims.h) setDims(n);
+        if (n.w !== dims.w || n.a !== dims.a || n.d !== dims.d) setDims(n);
     });
     useEffect(() => {
         if (!mapBox.current) return;
@@ -427,242 +502,157 @@ export default function Analise() {
         ro.observe(mapBox.current);
         return () => ro.disconnect();
     }, []);
-    const TOPO = 16;
-    const ESQ = 80; // coluna de botões de zoom (até ~290 px de altura)
-    const DIR = 80; // botões de camadas e medição (até ~160 px de altura)
-    const ABAIXO_DIR = 172; // abaixo dos botões da direita
-    const GAP = 14;
     const xDiv = (pos / 100) * dims.w;
-    const empilhado = TOPO + dims.h + 8;
-    // Cada etiqueta fica do seu lado do divisor; se não couber, fica por baixo da outra (a seta indica o lado).
-    let posA: { left: number; top: number };
-    let posD: { left: number; top: number };
-    const cabeA = xDiv - GAP - dims.a >= ESQ;
-    const cabeD = xDiv + GAP + dims.d <= dims.w - DIR;
-    const cabeDAbaixo = xDiv + GAP + dims.d <= dims.w - 12;
-    // nunca por cima das colunas de botões (o divisor pode estar por baixo delas)
-    const limita = (x: number, w: number) => Math.max(ESQ, Math.min(x, dims.w - 12 - w));
-    if (cabeA) posA = { left: xDiv - GAP - dims.a, top: TOPO };
-    else posA = { left: limita(xDiv + GAP, dims.a), top: empilhado };
-    if (cabeD) posD = { left: limita(xDiv + GAP, dims.d), top: TOPO };
-    else if (cabeDAbaixo) posD = { left: limita(xDiv + GAP, dims.d), top: ABAIXO_DIR };
-    else posD = { left: limita(xDiv - GAP - dims.d, dims.d), top: empilhado };
+    const leftA = 16; // canto inferior esquerdo
+    const leftD = dims.w - 16 - dims.d; // canto inferior direito
+    const tapaA = xDiv < leftA + dims.a + 8;
+    const tapaD = xDiv > leftD - 8;
 
     const estadoRow = rows.find((r) => r.label === "Estado da Obra");
     const estadoKey = (Object.keys(STATUS) as (keyof typeof STATUS)[]).find((k) => STATUS[k].label === estadoRow?.value);
 
+    const passo = !sel ? 1 : !a ? 2 : !d ? 3 : 4;
+
     return (
         <div className="absolute inset-0 flex">
-            {/* Lista de projectos */}
-            <aside className={`relative bg-[#161624] text-white transition-all duration-300 shrink-0 border-r border-white/5 ${listOpen ? "w-[300px] xl:w-[340px] 2xl:w-[440px]" : "w-0"}`}>
-                <div className={`h-full flex flex-col ${listOpen ? "" : "hidden"}`}>
-                    <div className="px-5 pt-5 pb-3">
-                        <div className="sig-eyebrow">Análise de Mudanças</div>
-                        <div className="flex items-baseline justify-between mt-1">
-                            <h2 className="text-[19px] font-bold">Estradas monitorizadas</h2>
-                            <span className="text-xs text-white/45 tabular-nums">{PROJECTS.length}</span>
-                        </div>
-                    </div>
-                    <div className="flex-1 overflow-y-auto sig-scroll px-3 pb-4 space-y-1">
-                        {catErro && <p className="px-3 py-3 text-sm text-red-300">{catErro}</p>}
-                        {PROJECTS.map((p, i) => {
-                            const on = sel?.id === p.id;
+            {/* Painel Análise: encostado à esquerda, em passos; a lista de estradas aparece até escolher uma */}
+            <aside className="sig-doca sig-in">
+                <div className="px-5 pt-5 pb-1">
+                    <div className="sig-eyebrow">Análise de Mudanças</div>
+                    <h2 className="text-[19px] font-bold mt-1">{sel ? "Análise" : "Escolha a estrada"}</h2>
+                </div>
+                <div className="flex-1 min-h-0 overflow-y-auto sig-scroll">
+                    <ol className="sig-passos sig-filtros-corpo flex flex-col">
+                        <li className={passo > 1 ? "feito" : "actual"}>
+                            <span className="n">1</span>
+                            <div className="min-w-0 flex-1">
+                                <span className="sig-eyebrow block mb-1.5">Projecto</span>
+                                <select className="sig-select" value={sel?.id ?? ""} onChange={(e) => setSel(PROJECTS.find((p) => p.id === e.target.value) ?? null)}>
+                                    <option value="">Seleccione a estrada</option>
+                                    {PROJECTS.map((p) => (
+                                        <option key={p.id} value={p.id}>
+                                            {p.name}
+                                            {p.images?.length ? ` (${p.images.length} img)` : ""}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        </li>
+                        {[
+                            {
+                                n: 2,
+                                titulo: "1.ª monitorização · antes",
+                                v: antes,
+                                set: setAntes,
+                            },
+                            {
+                                n: 3,
+                                titulo: "2.ª monitorização · depois",
+                                v: depois,
+                                set: setDepois,
+                            },
+                        ].map((x) => {
+                            const bloqueado = !sel || (x.n === 3 && !a);
                             return (
-                                <button
-                                    key={p.id}
-                                    onClick={() => {
-                                        setSel(p);
-                                        setPanel(true);
-                                        // em ecrãs pequenos recolhe a lista para dar espaço ao mapa (reabre-se pela seta)
-                                        if (window.innerWidth < 1440) setListOpen(false);
-                                    }}
-                                    className={`group w-full flex items-center gap-3 text-left px-3 py-2.5 rounded-xl transition-all ${
-                                        on ? "bg-gradient-to-r from-[#3b3a95]/70 to-[#3b3a95]/20 ring-1 ring-white/10 shadow-lg" : "hover:bg-white/5"
-                                    }`}
-                                    title={p.name}
-                                >
-                                    <span
-                                        className={`w-7 h-7 shrink-0 rounded-lg text-[12px] font-bold flex items-center justify-center tabular-nums ${
-                                            on ? "bg-gradient-to-br from-[#e08a4f] to-[#c4703d] text-white" : "bg-white/5 text-white/50 group-hover:text-white/80"
-                                        }`}
-                                    >
-                                        {i + 1}
-                                    </span>
-                                    <span className={`flex-1 min-w-0 truncate text-[14.5px] ${on ? "font-semibold text-white" : "font-medium text-white/80"}`}>{p.name}</span>
-                                    {p.images && p.images.length > 0 && (
-                                        <span className="shrink-0 text-[10px] font-semibold rounded-full px-2 py-0.5 bg-emerald-400/15 text-emerald-300" title="Tem imagens do projecto">
-                                            {p.images.length} img
-                                        </span>
-                                    )}
-                                </button>
+                                <li key={x.n} className={bloqueado ? "bloqueado" : passo > x.n ? "feito" : "actual"}>
+                                    <span className="n">{x.n}</span>
+                                    <div className="min-w-0 flex-1">
+                                        <span className="sig-eyebrow block mb-1.5">{x.titulo}</span>
+                                        {bloqueado ? (
+                                            <div className="sig-select flex items-center opacity-45 border-dashed cursor-not-allowed text-white/70 whitespace-nowrap overflow-hidden">
+                                                {!sel ? "Depois do passo 1" : "Depois do passo 2"}
+                                            </div>
+                                        ) : (
+                                            imageSelect(x.v, x.set)
+                                        )}
+                                    </div>
+                                </li>
                             );
                         })}
-                    </div>
+                        {sel && loadingDates && (
+                            <li className="nota">
+                                <span className="w-3.5 h-3.5 rounded-full border-2 border-white/30 border-t-white animate-spin" /> A procurar mais datas…
+                            </li>
+                        )}
+                        {a && d && a.key === d.key && <li className="nota text-amber-300">Escolha duas datas diferentes.</li>}
+                    </ol>
+                    {!sel && (
+                        <div className="border-t border-white/5 pt-3">
+                            <div className="px-5 pb-2 flex items-baseline justify-between">
+                                <span className="sig-eyebrow">Estradas</span>
+                                <span className="text-xs text-white/45 tabular-nums">{PROJECTS.length}</span>
+                            </div>
+                            <div className="px-3 pb-4 space-y-1">
+                                {catErro && <p className="px-3 py-3 text-sm text-red-300">{catErro}</p>}
+                                {PROJECTS.map((p, i) => (
+                                    <button
+                                        key={p.id}
+                                        onClick={() => setSel(p)}
+                                        className="group w-full flex items-center gap-3 text-left px-3 py-2.5 rounded-xl transition-all hover:bg-white/5"
+                                        title={p.name}
+                                    >
+                                        <span className="w-7 h-7 shrink-0 rounded-lg text-[12px] font-bold flex items-center justify-center tabular-nums bg-white/5 text-white/50 group-hover:text-white/80">
+                                            {i + 1}
+                                        </span>
+                                        <span className="flex-1 min-w-0 truncate text-[14.5px] font-medium text-white/80 group-hover:text-white">{p.name}</span>
+                                        {p.images && p.images.length > 0 && (
+                                            <span className="shrink-0 text-[10px] font-semibold rounded-full px-2 py-0.5 bg-emerald-400/15 text-emerald-300" title="Tem imagens do projecto">
+                                                {p.images.length} img
+                                            </span>
+                                        )}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    )}
                 </div>
-                <button
-                    onClick={() => setListOpen((o) => !o)}
-                    className="absolute top-1/2 -right-[22px] -translate-y-1/2 z-20 w-[22px] h-14 bg-[#161624]/95 backdrop-blur text-white/80 hover:text-white rounded-r-xl flex items-center justify-center border border-l-0 border-white/10 shadow-lg"
-                    aria-label={listOpen ? "Recolher lista" : "Expandir lista"}
-                >
-                    {listOpen ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
-                </button>
             </aside>
 
             {/* Mapa */}
             <div ref={mapBox} className="relative flex-1 min-w-0">
                 <div ref={ref} className="absolute inset-0" />
 
-                <MapControls view={view} home={projExtent} className="top-5 left-7">
-                    <button className={`sig-mapbtn shadow-lg rounded-xl ${panel ? "active" : ""}`} title="Análise (swipe antes / depois)" onClick={() => setPanel((p) => !p)}>
-                        <ArrowLeftRight className="w-5 h-5" />
-                    </button>
-                </MapControls>
+                <MapControls view={view} home={projExtent} className="top-5 left-5" />
 
-                <div className="absolute top-5 right-5 z-10 sig-btngroup flex flex-col">
-                    <button className={`sig-mapbtn ${showVector ? "active" : ""}`} title="Mostrar/ocultar traçado da estrada" onClick={() => setShowVector((s) => !s)}>
-                        <Layers className="w-5 h-5" />
-                    </button>
-                    <button className={`sig-mapbtn ${measure ? "active" : ""}`} title="Medir distância" onClick={() => setMeasure((m) => !m)}>
-                        <Ruler className="w-5 h-5" />
-                    </button>
-                </div>
-
-                {/* Etiquetas de data que acompanham o divisor do swipe */}
+                {/* Cartões de data, fixos nos cantos */}
                 {swipeVisible && (
                     <>
-                        <div ref={labA} className="sig-swipe-label text-right" style={{ ...posA, visibility: dims.w ? "visible" : "hidden" }}>
+                        <div ref={labA} className={`sig-swipe-label sig-data ${tapaA ? "tapado" : ""}`} style={{ left: leftA, visibility: dims.w ? "visible" : "hidden" }}>
                             <span className="k">◀ Antes</span>
                             <span className="d">{da.date}</span>
                             <span className="block text-[11px] text-white/65">{da.sub}</span>
                         </div>
-                        <div ref={labD} className="sig-swipe-label" style={{ ...posD, visibility: dims.w ? "visible" : "hidden" }}>
+                        <div ref={labD} className={`sig-swipe-label sig-data text-right ${tapaD ? "tapado" : ""}`} style={{ left: leftD, visibility: dims.w ? "visible" : "hidden" }}>
                             <span className="k">Depois ▶</span>
                             <span className="d">{dd.date}</span>
                             <span className="block text-[11px] text-white/65">{dd.sub}</span>
                         </div>
                     </>
                 )}
-                {!swipeOn && d && (
-                    <div className="sig-swipe-label" style={{ left: 84 }}>
-                        <span className="k">Imagem visível</span>
-                        <span className="d">{dd.date}</span>
-                        <span className="block text-[11px] text-white/65">{dd.sub}</span>
-                    </div>
-                )}
 
-                {/* Painel Análise */}
-                {panel && (
-                    <div className="sig-glass sig-in absolute bottom-[64px] left-[84px] z-20 w-[400px] max-w-[calc(100%-110px)] overflow-hidden">
-                        <div className="sig-glass-head flex items-center justify-between px-5 py-3">
-                            <span className="flex items-center gap-2.5">
-                                <span className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center">
-                                    <ArrowLeftRight className="w-4 h-4" />
-                                </span>
-                                <span>
-                                    <span className="block text-[15px] font-bold leading-tight">Análise</span>
-                                    <span className="block text-[11px] text-white/55 leading-tight">Comparação antes / depois</span>
-                                </span>
-                            </span>
-                            <div className="flex items-center gap-1">
-                                <button className="p-1.5 rounded-lg hover:bg-white/10" onClick={() => setPanelMin((m) => !m)} aria-label="Minimizar">
-                                    {panelMin ? <ChevronsDown className="w-4 h-4" /> : <ChevronsUp className="w-4 h-4" />}
-                                </button>
-                                <button className="p-1.5 rounded-lg hover:bg-white/10" onClick={() => setPanel(false)} aria-label="Fechar">
-                                    <X className="w-4 h-4" />
-                                </button>
-                            </div>
-                        </div>
-                        {!panelMin && (
-                            <div className="p-5 space-y-4">
-                                <label className="flex items-center justify-between cursor-pointer rounded-xl bg-white/[0.04] border border-white/5 px-3 py-2.5">
-                                    <span className="text-[14px] font-medium">Comparar com divisor (swipe)</span>
-                                    <span
-                                        role="switch"
-                                        aria-checked={swipeOn}
-                                        onClick={() => setSwipeOn((s) => !s)}
-                                        className={`w-11 h-6 rounded-full relative transition-colors ${swipeOn ? "bg-gradient-to-r from-[#e08a4f] to-[#c4703d]" : "bg-white/20"}`}
-                                    >
-                                        <span className={`absolute top-0.5 w-5 h-5 rounded-full bg-white shadow transition-all ${swipeOn ? "left-[22px]" : "left-0.5"}`} />
-                                    </span>
-                                </label>
-
-                                {[
-                                    { titulo: swipeOn ? "Antes · lado esquerdo" : "Imagem de comparação", o: a, desc: da, v: antes, set: setAntes },
-                                    { titulo: swipeOn ? "Depois · lado direito" : "Imagem visível", o: d, desc: dd, v: depois, set: setDepois },
-                                ].map((x) => (
-                                    <div key={x.titulo}>
-                                        <div className="flex items-center justify-between mb-1.5">
-                                            <span className="sig-eyebrow">{x.titulo}</span>
-                                            {x.o && (
-                                                <span className="text-[11px] font-semibold text-[#f0a873] flex items-center gap-1 tabular-nums">
-                                                    <CalendarDays className="w-3.5 h-3.5" />
-                                                    {x.desc.date}
-                                                </span>
-                                            )}
-                                        </div>
-                                        {imageSelect(x.v, x.set)}
-                                    </div>
-                                ))}
-                                <div className="grid grid-cols-2 gap-2">
-                                    <button
-                                        className="sig-btn sig-btn-ghost py-2 text-[13px]"
-                                        onClick={() => {
-                                            setAntes(depois);
-                                            setDepois(antes);
-                                        }}
-                                    >
-                                        <ArrowLeftRight className="w-4 h-4" /> Trocar lados
-                                    </button>
-                                    <button className="sig-btn sig-btn-ghost py-2 text-[13px]" onClick={() => projExtent && view?.goTo(projExtent)}>
-                                        <Crosshair className="w-4 h-4" /> Centrar
-                                    </button>
-                                </div>
-                                <p className="text-[11.5px] text-white/55 leading-relaxed flex gap-2">
-                                    {loadingDates ? (
-                                        <span className="w-3.5 h-3.5 mt-0.5 shrink-0 rounded-full border-2 border-white/30 border-t-white animate-spin" />
-                                    ) : (
-                                        <Info className="w-4 h-4 shrink-0" />
-                                    )}
-                                    {loadingDates
-                                        ? "A procurar datas de captura disponíveis para este local…"
-                                        : "Arraste o divisor no mapa. As datas são as de captura da imagem; no histórico de satélite vêm dos metadados oficiais."}
-                                </p>
-                                {a && d && a.key === d.key && <p className="text-xs text-amber-300">Escolha duas imagens diferentes para comparar.</p>}
-                            </div>
-                        )}
-                    </div>
-                )}
-
-                {/* Legenda */}
+                {/* Legenda (como na Visão Geral) */}
                 {sel && (
-                    <div className="sig-glass absolute bottom-8 right-5 z-10 px-4 py-3 min-w-[230px] max-w-[300px]">
-                        <div className="sig-eyebrow mb-0.5">Legenda</div>
-                        <div className="text-[14px] font-semibold mb-2 truncate" title={sel.name}>
-                            {sel.name}
-                        </div>
-                        <div className="space-y-1">
-                            {(classes.length ? classes : ["Traçado"]).map((c) => {
-                                const rc = ROAD_CLASSES.find((r) => r.values.includes(c));
-                                return (
-                                    <div key={c} className="flex items-center gap-2.5 text-[13px] text-white/85">
-                                        <span className="w-5 h-3.5 rounded-[4px] ring-1 ring-white/25" style={{ background: rc?.color ?? (classes.length ? "#4c81cd" : "#ff8c00") }} />
-                                        {rc?.label ?? c}
-                                    </div>
-                                );
-                            })}
-                            {(a?.kind === "img" || d?.kind === "img") && (
-                                <div className="flex items-center gap-2.5 text-[13px] text-white/85 pt-1 mt-1 border-t border-white/10">
-                                    <span className="w-5 h-3.5 rounded-[4px] border-2 border-dashed border-[#f0a873]" />
-                                    Limite da imagem do projecto
-                                </div>
-                            )}
-                        </div>
-                    </div>
-                )}
-
-                {coords && (
-                    <div className="sig-glass absolute bottom-8 left-7 z-10 !rounded-full text-[12px] font-medium px-3 py-1.5 flex items-center gap-2 tabular-nums">
-                        <Crosshair className="w-3.5 h-3.5 text-[#f0a873]" /> {coords}
+                    <div className="sig-glass sig-legenda absolute left-1/2 -translate-x-1/2 bottom-8 z-10 flex flex-wrap items-center justify-center gap-1 p-1.5">
+                        {(classes.length ? classes : ["Traçado"]).map((c) => {
+                            const rc = ROAD_CLASSES.find((r) => r.values.includes(c));
+                            return (
+                                <span key={c} className="sig-chip">
+                                    <span
+                                        className="w-3.5 h-3 rounded-[3px] ring-1 ring-white/30"
+                                        style={{
+                                            background: rc?.color ?? (classes.length ? "#4c81cd" : "#ff8c00"),
+                                        }}
+                                    />
+                                    <span className="uppercase">{rc?.label ?? c}</span>
+                                </span>
+                            );
+                        })}
+                        {(a?.kind === "img" || d?.kind === "img") && (
+                            <span className="sig-chip">
+                                <span className="w-3.5 h-3 rounded-[3px] border-2 border-dashed border-[#f0a873]" />
+                                <span className="uppercase">Limite da imagem</span>
+                            </span>
+                        )}
                     </div>
                 )}
             </div>
@@ -676,7 +666,10 @@ export default function Analise() {
                         {estadoKey && (
                             <span
                                 className="inline-flex items-center gap-1.5 mt-3 rounded-full px-2.5 py-1 text-[12px] font-semibold"
-                                style={{ background: `${STATUS[estadoKey].color}22`, color: STATUS[estadoKey].color }}
+                                style={{
+                                    background: `${STATUS[estadoKey].color}22`,
+                                    color: STATUS[estadoKey].color,
+                                }}
                             >
                                 <span className="w-1.5 h-1.5 rounded-full" style={{ background: STATUS[estadoKey].color }} />
                                 {STATUS[estadoKey].label}
@@ -695,12 +688,7 @@ export default function Analise() {
                     </dl>
                     {rows.find((r) => r.label === "Relatório" && r.link) && (
                         <div className="px-5 pt-2">
-                            <a
-                                href={rows.find((r) => r.label === "Relatório")!.value}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="sig-btn sig-btn-primary w-full py-2.5"
-                            >
+                            <a href={rows.find((r) => r.label === "Relatório")!.value} target="_blank" rel="noopener noreferrer" className="sig-btn sig-btn-primary w-full py-2.5">
                                 <FileText className="w-4 h-4" /> Abrir relatório
                             </a>
                         </div>

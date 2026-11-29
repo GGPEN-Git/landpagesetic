@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { NavLink, Navigate, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { House, SquareSplitHorizontal, MapPin, TriangleAlert, Info, Images, FilePlus2, LogOut, UserRound, Globe, Users, KeyRound, X } from "lucide-react";
+import { House, SquareSplitHorizontal, MapPin, TriangleAlert, Info, Images, FilePlus2, LogOut, UserRound, Globe, Users, KeyRound, X, PenLine } from "lucide-react";
 import "@arcgis/core/assets/esri/themes/dark/main.css";
 import "./platform.css";
 import { useAuth } from "./AuthContext";
-import { PAPEIS, type Papel } from "./api";
+import { api, PAPEIS, type Papel } from "./api";
 import { MudarPassword } from "./pages/Login";
 import { MODULOS } from "./config";
 
@@ -32,6 +32,7 @@ function Header() {
     const name = user!.nome;
     const [open, setOpen] = useState(false);
     const [pwd, setPwd] = useState(false);
+    const [perfil, setPerfil] = useState(false);
     const nav = useNavigate();
     const menuRef = useRef<HTMLDivElement>(null);
 
@@ -77,6 +78,15 @@ function Header() {
                         <button
                             onClick={() => {
                                 setOpen(false);
+                                setPerfil(true);
+                            }}
+                            className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm rounded-lg hover:bg-stone-100"
+                        >
+                            <PenLine className="w-4 h-4" /> Editar nome
+                        </button>
+                        <button
+                            onClick={() => {
+                                setOpen(false);
                                 setPwd(true);
                             }}
                             className="w-full flex items-center gap-2.5 px-3 py-2.5 text-sm rounded-lg hover:bg-stone-100"
@@ -98,6 +108,18 @@ function Header() {
                     </div>
                 )}
             </div>
+            {perfil && (
+                <div className="fixed inset-0 z-50 bg-[#0f0f1a]/60 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setPerfil(false)}>
+                    <div className="sig-in w-full max-w-md bg-white rounded-3xl shadow-2xl p-8 relative" onClick={(e) => e.stopPropagation()}>
+                        <button className="absolute top-4 right-4 text-stone-400 hover:text-stone-700" onClick={() => setPerfil(false)} aria-label="Fechar">
+                            <X className="w-5 h-5" />
+                        </button>
+                        <h2 className="text-xl font-semibold text-stone-900 mb-1">Editar nome</h2>
+                        <p className="text-sm text-stone-500 mb-4">É o nome que aparece no cabeçalho e no registo de auditoria.</p>
+                        <EditarNome actual={name} onDone={() => setPerfil(false)} />
+                    </div>
+                </div>
+            )}
             {pwd && (
                 <div className="fixed inset-0 z-50 bg-[#0f0f1a]/60 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setPwd(false)}>
                     <div className="sig-in w-full max-w-md bg-white rounded-3xl shadow-2xl p-8 relative" onClick={(e) => e.stopPropagation()}>
@@ -110,6 +132,47 @@ function Header() {
                 </div>
             )}
         </header>
+    );
+}
+
+function EditarNome({ actual, onDone }: { actual: string; onDone: () => void }) {
+    const { refresh } = useAuth();
+    const [nome, setNome] = useState(actual);
+    const [erro, setErro] = useState("");
+    const [aGuardar, setAGuardar] = useState(false);
+    return (
+        <form
+            onSubmit={async (e) => {
+                e.preventDefault();
+                setErro("");
+                setAGuardar(true);
+                try {
+                    await api("/auth/perfil", { method: "PATCH", body: { nome } });
+                    await refresh();
+                    onDone();
+                } catch (err) {
+                    setErro(err instanceof Error ? err.message : "Não foi possível guardar.");
+                } finally {
+                    setAGuardar(false);
+                }
+            }}
+            className="space-y-4"
+        >
+            <label className="block">
+                <span className="block text-sm font-medium text-stone-700 mb-1.5">Nome</span>
+                <input
+                    autoFocus
+                    value={nome}
+                    onChange={(e) => setNome(e.target.value)}
+                    maxLength={120}
+                    className="w-full h-11 rounded-xl border border-stone-300 px-3.5 text-stone-900 focus:outline-none focus:ring-2 focus:ring-[#5654c9]/40"
+                />
+            </label>
+            {erro && <p className="text-sm text-red-600">{erro}</p>}
+            <button type="submit" disabled={aGuardar || nome.trim().length < 2} className="sig-btn sig-btn-primary w-full justify-center py-2.5 disabled:opacity-50">
+                {aGuardar ? "A guardar…" : "Guardar"}
+            </button>
+        </form>
     );
 }
 

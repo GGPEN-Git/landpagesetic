@@ -320,17 +320,23 @@ select.sig-input optgroup {
 /* ------------------------------------------------------------------ */
 /* Visão Geral: painéis que se ajustam ao tamanho do ecrã              */
 /* ------------------------------------------------------------------ */
-.sig-filtros {
-  width: clamp(240px, 20vw, 300px);
-}
 .sig-filtros-corpo {
   gap: clamp(8px, 1.4vh, 12px);
   padding: clamp(10px, 1.8vh, 16px);
 }
-@media (min-width: 768px) {
-  .sig-apos-filtros {
-    left: calc(clamp(240px, 20vw, 300px) + 40px);
-  }
+/* Painéis encostados à esquerda do mapa (filtros, análise, detecções) */
+.sig-doca {
+  width: clamp(260px, 22vw, 340px);
+  flex: none;
+  flex-direction: column;
+  min-height: 0;
+  background: #161624;
+  color: #fff;
+  border-right: 1px solid rgba(255, 255, 255, 0.05);
+  overflow: hidden;
+}
+.sig-doca:not(.hidden) {
+  display: flex;
 }
 .sig-kpis {
   width: clamp(190px, 17vw, 260px);
@@ -345,8 +351,19 @@ select.sig-input optgroup {
 .sig-legenda {
   max-width: calc(100% - clamp(190px, 17vw, 260px) - 60px);
 }
+.sig-legenda-faixa {
+  right: 20px;
+}
+.sig-legenda-faixa .sig-legenda {
+  max-width: 100%;
+}
+@media (min-width: 768px) {
+  .sig-legenda-faixa {
+    right: calc(clamp(190px, 17vw, 260px) + 40px);
+  }
+}
 @media (max-height: 820px), (max-width: 1440px) {
-  .sig-filtros .sig-select {
+  .sig-doca .sig-select {
     height: 36px;
     font-size: 14px;
   }
@@ -668,4 +685,59 @@ select.sig-input optgroup {
   font-size: 11px;
   color: rgba(255, 255, 255, 0.45);
   margin-left: auto;
+}
+
+/* ------------------------------------------------------------------ */
+/* Análise: painel em passos e cartões de data                         */
+/* ------------------------------------------------------------------ */
+.sig-passos > li {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+}
+.sig-passos > li > .n {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  margin-top: 0;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 700;
+  background: rgba(255, 255, 255, 0.1);
+  color: rgba(255, 255, 255, 0.7);
+}
+.sig-passos > li.actual > .n {
+  background: linear-gradient(135deg, #e08a4f, #c4703d);
+  color: #fff;
+  box-shadow: 0 0 0 4px rgba(224, 138, 79, 0.18);
+}
+.sig-passos > li.feito > .n {
+  background: rgba(224, 138, 79, 0.2);
+  color: #f0a873;
+}
+.sig-passos > li.bloqueado .sig-eyebrow {
+  opacity: 0.5;
+}
+.sig-passos > li.nota {
+  align-items: center;
+  font-size: 11.5px;
+  color: rgba(255, 255, 255, 0.55);
+  padding-left: 32px;
+}
+/* cartões de data fixos nos cantos de baixo do mapa */
+.sig-swipe-label.sig-data {
+  top: auto;
+  bottom: 32px;
+  transition: opacity 0.2s ease;
+}
+.sig-swipe-label.sig-data.tapado {
+  opacity: 0.25;
+}
+
+/* Alertas: painel Detecções e controlos do mapa ao lado */
+.sig-doca.sig-detecoes {
+  width: clamp(300px, 24vw, 380px);
 }

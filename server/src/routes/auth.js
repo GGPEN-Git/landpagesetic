@@ -43,4 +43,13 @@ r.post("/password", exigirLogin, async (req, res) => {
     res.json({ ok: true });
 });
 
+// O próprio utilizador altera o nome que aparece no cabeçalho
+r.patch("/perfil", exigirLogin, async (req, res) => {
+    const nome = String(req.body?.nome ?? "").trim().replace(/\s+/g, " ");
+    if (nome.length < 2 || nome.length > 120) return res.status(400).json({ erro: "Indique um nome entre 2 e 120 caracteres." });
+    const { rows } = await q("UPDATE utilizadores SET nome = $2, actualizado_em = now() WHERE id = $1 RETURNING *", [req.user.id, nome]);
+    await audit(req, "editar_perfil", "utilizador", req.user.id, { nome });
+    res.json({ user: publicUser(rows[0]) });
+});
+
 export default r;

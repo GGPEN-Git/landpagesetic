@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ChevronDown, FileText, MapPin, RefreshCw, Search, SlidersHorizontal, X } from "lucide-react";
+import { FileText, MapPin, RefreshCw, Search, X } from "lucide-react";
 import * as reactiveUtils from "@arcgis/core/core/reactiveUtils";
 import FeatureLayer from "@arcgis/core/layers/FeatureLayer";
 import GraphicsLayer from "@arcgis/core/layers/GraphicsLayer";
@@ -23,7 +23,12 @@ interface Ponto {
 }
 
 const pinSymbol = (k: StatusKey) =>
-    new PictureMarkerSymbol({ url: pinSvg(STATUS[k].color), width: 19, height: 24.7, yoffset: 11 });
+    new PictureMarkerSymbol({
+        url: pinSvg(STATUS[k].color),
+        width: 19,
+        height: 24.7,
+        yoffset: 11,
+    });
 
 const fmtData = (iso: string | null) => (iso ? iso.split("-").reverse().join("/") : "");
 
@@ -172,7 +177,12 @@ export default function VisaoGeral() {
         const servico = new FeatureLayer({ url: SERVICES.pontos });
         const carregar = async () => {
             const [arc, bd] = await Promise.allSettled([
-                servico.queryFeatures({ where: "1=1", outFields: ["*"], returnGeometry: true, outSpatialReference: { wkid: 4326 } }),
+                servico.queryFeatures({
+                    where: "1=1",
+                    outFields: ["*"],
+                    returnGeometry: true,
+                    outSpatialReference: { wkid: 4326 },
+                }),
                 getProjectos(),
             ]);
             if (!vivo) return;
@@ -181,12 +191,28 @@ export default function VisaoGeral() {
             if (arc.status === "fulfilled") {
                 for (const f of arc.value.features) {
                     const p = deArcgis(f.attributes, f.geometry as __esri.Point);
-                    lista.push({ id: p.id, provincia: nomeLocal(p.provincia), municipio: nomeLocal(p.municipio), projecto: p.nome, status: p.estado, geometry: f.geometry as __esri.Point, dados: p });
+                    lista.push({
+                        id: p.id,
+                        provincia: nomeLocal(p.provincia),
+                        municipio: nomeLocal(p.municipio),
+                        projecto: p.nome,
+                        status: p.estado,
+                        geometry: f.geometry as __esri.Point,
+                        dados: p,
+                    });
                 }
             } else erros.push("serviço de pontos monitorados indisponível");
             if (bd.status === "fulfilled") {
                 for (const p of bd.value)
-                    lista.push({ id: p.id, provincia: nomeLocal(p.provincia), municipio: nomeLocal(p.municipio), projecto: p.nome, status: p.estado, geometry: new Point({ longitude: p.lon, latitude: p.lat }), dados: p });
+                    lista.push({
+                        id: p.id,
+                        provincia: nomeLocal(p.provincia),
+                        municipio: nomeLocal(p.municipio),
+                        projecto: p.nome,
+                        status: p.estado,
+                        geometry: new Point({ longitude: p.lon, latitude: p.lat }),
+                        dados: p,
+                    });
             } else erros.push("projectos cadastrados indisponíveis");
             // em caso de falha mantém os dados anteriores dessa origem
             setTodos((ant) =>
@@ -195,7 +221,7 @@ export default function VisaoGeral() {
                     : [
                           ...(arc.status === "fulfilled" ? lista.filter((x) => x.dados.origem === "arcgis") : ant.filter((x) => x.dados.origem === "arcgis")),
                           ...(bd.status === "fulfilled" ? lista.filter((x) => x.dados.origem === "cadastro") : ant.filter((x) => x.dados.origem === "cadastro")),
-                      ]
+                      ],
             );
             setErro(erros.length ? `Atenção: ${erros.join(" e ")}. A tentar de novo automaticamente.` : "");
             if (!erros.length) setActualizado(new Date());
@@ -221,7 +247,11 @@ export default function VisaoGeral() {
             popupEnabled: false,
             renderer: {
                 type: "simple",
-                symbol: { type: "simple-fill", color: [0, 0, 0, 0], outline: { color: [255, 230, 0, 0.95], width: 1.3 } },
+                symbol: {
+                    type: "simple-fill",
+                    color: [0, 0, 0, 0],
+                    outline: { color: [255, 230, 0, 0.95], width: 1.3 },
+                },
             } as __esri.SimpleRendererProperties,
             labelingInfo: [
                 {
@@ -243,7 +273,11 @@ export default function VisaoGeral() {
         view.popupEnabled = false;
 
         provincias
-            .queryFeatures({ where: "1=1", outFields: ["Nome_Prov"], returnGeometry: true })
+            .queryFeatures({
+                where: "1=1",
+                outFields: ["Nome_Prov"],
+                returnGeometry: true,
+            })
             .then((fs) => fs.features.forEach((f) => provGeoms.current.set(norm(f.attributes.Nome_Prov), f.geometry!)))
             .catch(() => undefined);
     }, [view]);
@@ -257,14 +291,8 @@ export default function VisaoGeral() {
     const provincias = useMemo(() => opcoes(todos.map((p) => p.provincia)), [todos]);
     const municipios = useMemo(() => opcoes(todos.filter((p) => casa(p.provincia, prov)).map((p) => p.municipio)), [todos, prov]);
     const filtradosSemEstado = useMemo(() => todos.filter((p) => casa(p.provincia, prov) && casa(p.municipio, mun)), [todos, prov, mun]);
-    const projectos = useMemo(
-        () => [...new Set(filtradosSemEstado.map((p) => p.projecto))].sort((a, b) => a.localeCompare(b, "pt")),
-        [filtradosSemEstado]
-    );
-    const filtrados = useMemo(
-        () => filtradosSemEstado.filter((p) => (!proj || p.projecto === proj) && !statusOff.has(p.status)),
-        [filtradosSemEstado, proj, statusOff]
-    );
+    const projectos = useMemo(() => [...new Set(filtradosSemEstado.map((p) => p.projecto))].sort((a, b) => a.localeCompare(b, "pt")), [filtradosSemEstado]);
+    const filtrados = useMemo(() => filtradosSemEstado.filter((p) => (!proj || p.projecto === proj) && !statusOff.has(p.status)), [filtradosSemEstado, proj, statusOff]);
     const contagem = useMemo(() => {
         const c = Object.fromEntries(STATUS_ORDER.map((k) => [k, 0])) as Record<StatusKey, number>;
         filtradosSemEstado.filter((p) => !proj || p.projecto === proj).forEach((p) => c[p.status]++);
@@ -283,30 +311,25 @@ export default function VisaoGeral() {
                         geometry: p.geometry,
                         symbol: pinSymbol(p.status),
                         attributes: { id: p.id },
-                    })
-            )
+                    }),
+            ),
         );
     }, [filtrados, view]);
 
-    // O mapa centra-se na área livre entre o painel de filtros (esq.) e os indicadores (dir.).
-    // As larguras dos painéis seguem as mesmas fórmulas do CSS (.sig-filtros / .sig-kpis).
+    // O mapa centra-se na área livre à esquerda dos indicadores (a largura segue o CSS de .sig-kpis).
     useEffect(() => {
         if (!view) return;
         const ajustar = () => {
             const vw = window.innerWidth;
             if (vw < 768) return void (view.padding = { left: 0, right: 0, top: 0, bottom: 0 });
             const clamp = (min: number, v: number, max: number) => Math.max(min, Math.min(v, max));
-            const filtros = clamp(240, vw * 0.2, 300);
             const kpis = clamp(190, vw * 0.17, 260);
-            view.padding = { left: filtros + 30, right: kpis + 30, top: 0, bottom: 60 };
+            view.padding = { left: 20, right: kpis + 30, top: 0, bottom: 60 };
         };
         ajustar();
         window.addEventListener("resize", ajustar);
         return () => window.removeEventListener("resize", ajustar);
     }, [view]);
-
-    // Em ecrãs pequenos o painel de filtros começa recolhido
-    const [filtrosAbertos, setFiltrosAbertos] = useState(() => window.innerHeight >= 760 && window.innerWidth >= 1280);
 
     // Zoom ao filtro
     useEffect(() => {
@@ -326,10 +349,7 @@ export default function VisaoGeral() {
         const lats = pts.map((p) => p.geometry.latitude ?? 0);
         const extensao = Math.max(Math.max(...lons) - Math.min(...lons), Math.max(...lats) - Math.min(...lats));
         // um projecto (ou pontos a menos de ~300 m): aproxima ao nível do edifício
-        const alvo =
-            extensao < 0.003
-                ? { target: pts[0].geometry, zoom: 18 }
-                : pts.map((p) => p.geometry);
+        const alvo = extensao < 0.003 ? { target: pts[0].geometry, zoom: 18 } : pts.map((p) => p.geometry);
         view.goTo(alvo, { duration: 1200 })
             .then(() => {
                 const id = popupPendente.current;
@@ -347,7 +367,9 @@ export default function VisaoGeral() {
     useEffect(() => {
         if (!view) return;
         const h = view.on("click", async (e: { x: number; y: number }) => {
-            const r = await view.hitTest(e, { include: layerRef.current ? [layerRef.current] : [] });
+            const r = await view.hitTest(e, {
+                include: layerRef.current ? [layerRef.current] : [],
+            });
             const hit = r.results.find((x) => x.type === "graphic") as { graphic: __esri.Graphic } | undefined;
             const id = hit?.graphic.attributes?.id;
             setAberto(id ? (todosRef.current.find((x) => x.id === id) ?? null) : null);
@@ -405,74 +427,40 @@ export default function VisaoGeral() {
     const soEste = (k: StatusKey) => setStatusOff((s) => (s.size === STATUS_ORDER.length - 1 && !s.has(k) ? new Set() : new Set(STATUS_ORDER.filter((x) => x !== k))));
 
     return (
-        <div className="absolute inset-0">
-            <div ref={ref} className="absolute inset-0" />
-            <MapControls view={view} home={ANGOLA_EXTENT} className="top-5 left-5 sig-apos-filtros" />
-
-            {aberto && ancora && (
-                <div
-                    ref={cartaoRef}
-                    className="sig-pop-ancora"
-                    style={(() => {
-                        // ao lado do pin (à direita; à esquerda se não couber), centrado na vertical e dentro do mapa
-                        const W = view?.width ?? 0;
-                        const H = view?.height ?? 0;
-                        const larg = 340;
-                        const direita = ancora.x + 24 + larg <= W - 280; // 280: coluna de indicadores
-                        return {
-                            left: direita ? ancora.x + 24 : Math.max(12, ancora.x - 24 - larg),
-                            top: Math.max(12, Math.min(ancora.y - 12 - cartaoH / 2, H - cartaoH - 70)),
-                        };
-                    })()}
-                >
-                    <div className="sig-in">
-                        <CartaoProjecto p={aberto.dados} onFechar={() => setAberto(null)} />
-                    </div>
-                </div>
-            )}
-
-            {/* Filtros (painel esquerdo) */}
-            <div className="sig-glass sig-in sig-filtros absolute top-5 left-5 z-10 hidden md:flex flex-col overflow-hidden max-h-[calc(100%-120px)]">
-                <div className={`sig-glass-head flex items-center gap-2 px-4 py-3 ${filtrosAbertos ? "" : "!border-b-0"}`}>
-                    <button
-                        onClick={() => setFiltrosAbertos((o) => !o)}
-                        className="flex items-center gap-2 flex-1 min-w-0 text-left"
-                        title={filtrosAbertos ? "Recolher filtros" : "Mostrar filtros"}
-                        aria-expanded={filtrosAbertos}
-                    >
-                        <SlidersHorizontal className="w-4 h-4 text-[#f0a873] shrink-0" />
-                        <span className="text-sm font-semibold">Filtros</span>
-                        {!filtrosAbertos && (prov || mun || proj) && (
-                            <span className="truncate text-[11px] text-white/60">· {[prov, mun, proj].filter(Boolean).map((x) => (x === SEM_VALOR ? "sem indicação" : x)).join(" › ")}</span>
-                        )}
-                        <ChevronDown className={`w-4 h-4 ml-auto shrink-0 text-white/60 transition-transform ${filtrosAbertos ? "rotate-180" : ""}`} />
-                    </button>
-                    <button
-                        onClick={() => {
-                            setBuscaAberta((o) => !o);
-                            setTimeout(() => buscaInput.current?.focus(), 0);
-                        }}
-                        className={`w-7 h-7 shrink-0 rounded-full flex items-center justify-center transition-colors ${buscaAberta ? "bg-[#e08a4f] text-white" : "bg-white/10 hover:bg-white/15 text-white/80"}`}
-                        title="Pesquisar projecto"
-                        aria-label="Pesquisar projecto"
-                        aria-expanded={buscaAberta}
-                    >
-                        <Search className="w-3.5 h-3.5" />
-                    </button>
-                    {(prov || mun || proj || statusOff.size > 0) && (
+        <div className="absolute inset-0 flex">
+            {/* Filtros: painel encostado à esquerda */}
+            <aside className="sig-doca sig-in hidden md:flex">
+                <div className="px-5 pt-5 pb-3 border-b border-white/5">
+                    <div className="sig-eyebrow">Visão Geral</div>
+                    <div className="flex items-center gap-2 mt-1">
+                        <h2 className="text-[19px] font-bold flex-1">Filtros</h2>
                         <button
                             onClick={() => {
-                                setProv("");
-                                setMun("");
-                                setProj("");
-                                setStatusOff(new Set());
+                                setBuscaAberta((o) => !o);
+                                setTimeout(() => buscaInput.current?.focus(), 0);
                             }}
-                            className="flex items-center gap-1 text-[11px] font-medium text-white/75 hover:text-white bg-white/10 hover:bg-white/15 rounded-full px-2.5 py-1"
-                            title="Limpar filtros"
+                            className={`w-7 h-7 shrink-0 rounded-full flex items-center justify-center transition-colors ${buscaAberta ? "bg-[#e08a4f] text-white" : "bg-white/10 hover:bg-white/15 text-white/80"}`}
+                            title="Pesquisar projecto"
+                            aria-label="Pesquisar projecto"
+                            aria-expanded={buscaAberta}
                         >
-                            <X className="w-3 h-3" /> Limpar
+                            <Search className="w-3.5 h-3.5" />
                         </button>
-                    )}
+                        {(prov || mun || proj || statusOff.size > 0) && (
+                            <button
+                                onClick={() => {
+                                    setProv("");
+                                    setMun("");
+                                    setProj("");
+                                    setStatusOff(new Set());
+                                }}
+                                className="flex items-center gap-1 text-[11px] font-medium text-white/75 hover:text-white bg-white/10 hover:bg-white/15 rounded-full px-2.5 py-1"
+                                title="Limpar filtros"
+                            >
+                                <X className="w-3 h-3" /> Limpar
+                            </button>
+                        )}
+                    </div>
                 </div>
                 {buscaAberta && (
                     <div className="sig-in border-b border-white/10 p-3">
@@ -525,12 +513,30 @@ export default function VisaoGeral() {
                         )}
                     </div>
                 )}
-                <div className={`sig-filtros-corpo flex flex-col overflow-y-auto sig-scroll ${filtrosAbertos ? "" : "hidden"}`}>
+                <div className={`sig-filtros-corpo flex flex-col overflow-y-auto sig-scroll flex-1`}>
                     {/* Em cascata: o município só fica disponível depois da província, e o projecto depois do município */}
                     {[
-                        { label: "Província", value: prov, set: (v: string) => (setProv(v), setMun(""), setProj("")), opts: provincias, bloqueado: "" },
-                        { label: "Município", value: mun, set: (v: string) => (setMun(v), setProj("")), opts: municipios, bloqueado: prov ? "" : "Seleccione primeiro a província" },
-                        { label: "Projecto", value: proj, set: (v: string) => ((popupPendente.current = filtradosSemEstado.find((x) => x.projecto === v)?.id ?? null), setProj(v)), opts: projectos, bloqueado: mun ? "" : "Seleccione primeiro o município" },
+                        {
+                            label: "Província",
+                            value: prov,
+                            set: (v: string) => (setProv(v), setMun(""), setProj("")),
+                            opts: provincias,
+                            bloqueado: "",
+                        },
+                        {
+                            label: "Município",
+                            value: mun,
+                            set: (v: string) => (setMun(v), setProj("")),
+                            opts: municipios,
+                            bloqueado: prov ? "" : "Seleccione primeiro a província",
+                        },
+                        {
+                            label: "Projecto",
+                            value: proj,
+                            set: (v: string) => ((popupPendente.current = filtradosSemEstado.find((x) => x.projecto === v)?.id ?? null), setProj(v)),
+                            opts: projectos,
+                            bloqueado: mun ? "" : "Seleccione primeiro o município",
+                        },
                     ].map((f) => (
                         <label key={f.label} className={`block ${f.bloqueado ? "cursor-not-allowed" : ""}`} title={f.bloqueado || undefined}>
                             <span className={`sig-eyebrow block mb-1.5 ${f.bloqueado ? "opacity-50" : ""}`}>{f.label}</span>
@@ -545,66 +551,98 @@ export default function VisaoGeral() {
                         </label>
                     ))}
                 </div>
-                {actualizado && filtrosAbertos && (
+                {actualizado && (
                     <button
                         onClick={() => carregarRef.current()}
                         title="Os pontos são lidos directamente da fonte de dados. Clique para actualizar agora."
                         className="flex items-center gap-1.5 border-t border-white/10 px-4 py-2.5 text-white/70 hover:text-white hover:bg-white/5 text-[11px] font-medium"
                     >
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" /> <RefreshCw className="w-3 h-3" /> Dados actualizados às{" "}
-                        {actualizado.toLocaleTimeString("pt-PT", { hour: "2-digit", minute: "2-digit" })}
+                        {actualizado.toLocaleTimeString("pt-PT", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                        })}
                     </button>
                 )}
-            </div>
+            </aside>
 
-            {/* KPIs */}
-            <div className="sig-kpis absolute right-5 top-5 bottom-5 z-10 hidden md:flex flex-col">
-                <div className="sig-glass sig-kpi-total shrink-0 text-center">
-                    <div className="sig-eyebrow">Projectos monitorados</div>
-                    <div className="n font-extrabold leading-tight tabular-nums">{total}</div>
-                </div>
-                {STATUS_ORDER.filter((k) => k !== "OUTRO").map((k, i) => {
-                    const off = statusOff.has(k);
-                    return (
-                        <button
-                            key={k}
-                            onClick={() => soEste(k)}
-                            title="Clique para mostrar só este estado (clique de novo para mostrar todos)"
-                            className={`sig-kpi sig-kpi-plain sig-in flex-1 min-h-0 max-h-[128px] flex flex-col items-center justify-center text-center ${off ? "opacity-40 saturate-50" : ""}`}
-                            style={{ ["--kpi" as string]: STATUS[k].color, animationDelay: `${i * 50}ms` }}
-                        >
-                            <div className="l font-semibold text-white/85 truncate max-w-full">{STATUS[k].label}</div>
-                            <div className="n font-extrabold leading-none tabular-nums tracking-tight">{contagem[k]}</div>
-                        </button>
-                    );
-                })}
-                {contagem.OUTRO > 0 && (
-                    <div className="shrink-0 text-white/70 text-[11px] text-center">+ {contagem.OUTRO} sem estado definido (Outro)</div>
-                )}
-            </div>
+            <div className="relative flex-1 min-w-0">
+                <div ref={ref} className="absolute inset-0" />
+                <MapControls view={view} home={ANGOLA_EXTENT} className="top-5 left-5" />
 
-            {/* Legenda */}
-            <div className="sig-glass sig-legenda absolute left-5 bottom-8 z-10 flex flex-wrap items-center gap-1 p-1.5">
-                {STATUS_ORDER.map((k) => (
-                    <button
-                        key={k}
-                        onClick={() => toggleStatus(k)}
-                        title="Mostrar/ocultar no mapa"
-                        className={`sig-chip ${statusOff.has(k) ? "opacity-40 line-through" : ""}`}
+                {aberto && ancora && (
+                    <div
+                        ref={cartaoRef}
+                        className="sig-pop-ancora"
+                        style={(() => {
+                            // ao lado do pin (à direita; à esquerda se não couber), centrado na vertical e dentro do mapa
+                            const W = view?.width ?? 0;
+                            const H = view?.height ?? 0;
+                            const larg = 340;
+                            const direita = ancora.x + 24 + larg <= W - 280; // 280: coluna de indicadores
+                            return {
+                                left: direita ? ancora.x + 24 : Math.max(12, ancora.x - 24 - larg),
+                                top: Math.max(12, Math.min(ancora.y - 12 - cartaoH / 2, H - cartaoH - 70)),
+                            };
+                        })()}
                     >
-                        <img src={pinSvg(STATUS[k].color)} alt="" className="w-3.5 h-[18px]" />
-                        <span className="uppercase">{STATUS[k].label}</span>
-                        <span className="ml-0.5 rounded-full bg-white/10 px-1.5 text-[11px] tabular-nums">{contagem[k]}</span>
-                    </button>
-                ))}
-            </div>
+                        <div className="sig-in">
+                            <CartaoProjecto p={aberto.dados} onFechar={() => setAberto(null)} />
+                        </div>
+                    </div>
+                )}
 
-            {erro && (
-                <div className="sig-in absolute top-[110px] left-1/2 -translate-x-1/2 z-20 bg-[#7a1d1d]/90 backdrop-blur-md border border-red-300/20 text-white text-sm px-4 py-2 rounded-2xl shadow-2xl">{erro}</div>
-            )}
-            {!carregado && !erro && (
-                <div className="sig-glass absolute top-24 left-1/2 -translate-x-1/2 z-20 text-white text-sm px-4 py-2.5 flex items-center gap-3"><span className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" /> A carregar projectos…</div>
-            )}
+                {/* KPIs */}
+                <div className="sig-kpis absolute right-5 top-5 bottom-5 z-10 hidden md:flex flex-col">
+                    <div className="sig-glass sig-kpi-total shrink-0 text-center">
+                        <div className="sig-eyebrow">Projectos monitorados</div>
+                        <div className="n font-extrabold leading-tight tabular-nums">{total}</div>
+                    </div>
+                    {STATUS_ORDER.filter((k) => k !== "OUTRO").map((k, i) => {
+                        const off = statusOff.has(k);
+                        return (
+                            <button
+                                key={k}
+                                onClick={() => soEste(k)}
+                                title="Clique para mostrar só este estado (clique de novo para mostrar todos)"
+                                className={`sig-kpi sig-kpi-plain sig-in flex-1 min-h-0 max-h-[128px] flex flex-col items-center justify-center text-center ${off ? "opacity-40 saturate-50" : ""}`}
+                                style={{
+                                    ["--kpi" as string]: STATUS[k].color,
+                                    animationDelay: `${i * 50}ms`,
+                                }}
+                            >
+                                <div className="l font-semibold text-white/85 truncate max-w-full">{STATUS[k].label}</div>
+                                <div className="n font-extrabold leading-none tabular-nums tracking-tight">{contagem[k]}</div>
+                            </button>
+                        );
+                    })}
+                    {contagem.OUTRO > 0 && <div className="shrink-0 text-white/70 text-[11px] text-center">+ {contagem.OUTRO} sem estado definido (Outro)</div>}
+                </div>
+
+                {/* Legenda: centrada no espaço livre à esquerda dos indicadores */}
+                <div className="sig-legenda-faixa absolute left-5 bottom-8 z-10 flex justify-center pointer-events-none">
+                    <div className="sig-glass sig-legenda pointer-events-auto flex flex-wrap items-center justify-center gap-1 p-1.5">
+                        {STATUS_ORDER.map((k) => (
+                            <button key={k} onClick={() => toggleStatus(k)} title="Mostrar/ocultar no mapa" className={`sig-chip ${statusOff.has(k) ? "opacity-40 line-through" : ""}`}>
+                                <img src={pinSvg(STATUS[k].color)} alt="" className="w-3.5 h-[18px]" />
+                                <span className="uppercase">{STATUS[k].label}</span>
+                                <span className="ml-0.5 rounded-full bg-white/10 px-1.5 text-[11px] tabular-nums">{contagem[k]}</span>
+                            </button>
+                        ))}
+                    </div>
+                </div>
+
+                {erro && (
+                    <div className="sig-in absolute top-[110px] left-1/2 -translate-x-1/2 z-20 bg-[#7a1d1d]/90 backdrop-blur-md border border-red-300/20 text-white text-sm px-4 py-2 rounded-2xl shadow-2xl">
+                        {erro}
+                    </div>
+                )}
+                {!carregado && !erro && (
+                    <div className="sig-glass absolute top-24 left-1/2 -translate-x-1/2 z-20 text-white text-sm px-4 py-2.5 flex items-center gap-3">
+                        <span className="w-4 h-4 rounded-full border-2 border-white/30 border-t-white animate-spin" /> A carregar projectos…
+                    </div>
+                )}
+            </div>
         </div>
     );
 }
